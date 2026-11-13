@@ -1,6 +1,64 @@
 StringManipulation.jl Changelog
 ===============================
 
+Version 0.7.0
+-------------
+
+- ![BREAKING][badge-breaking] Remove `textview`, `TextViewLayout`, and the method of
+  `string_search_per_line` that receives a layout. They were used only by TerminalPager.jl,
+  which now renders its views by itself.
+- ![Enhancement][badge-enhancement] Parse the escape sequences in place, without copying
+  each one of them to a buffer, and write the decorations directly to the output. On a line
+  with 300 bytes and 16 escape sequences, `parse_decoration` is six times faster,
+  `parse_ansi_string` and `replace_default_background` are four times faster, and
+  `highlight_search` is almost three times faster, with less than 10% of the allocations.
+- ![Enhancement][badge-enhancement] Crop and split the strings without writing the kept text
+  character by character, which makes `left_crop`, `right_crop`, `split_string`, and
+  `fit_string_in_field` two to four times faster.
+- ![Enhancement][badge-enhancement] Compute `printable_textwidth` of a string with escape
+  sequences 2.5 times faster, which also speeds up the alignment functions.
+- ![Enhancement][badge-enhancement] Reduce the loading time of the package by 40%.
+- ![Enhancement][badge-enhancement] Accept any `AbstractString` in `update_decoration`,
+  which ignores the text and applies each complete escape sequence.
+- ![Bugfix][badge-bugfix] End the escape sequences with two characters, like the reverse
+  index (`\eM`) and the string terminator (`\e\\`), at their second character. The next
+  printable character was swallowed as if it were part of the sequence, so that the
+  printable width was one column short and the crops moved that character to the escape
+  sequences.
+- ![Bugfix][badge-bugfix] Begin a new escape sequence at an escape character that cannot
+  continue the sequence being read, like in `\e\e[1m`, instead of treating the new sequence
+  as text. In addition, `highlight_search` keeps the sequences that were never terminated
+  where they are instead of moving them.
+- ![Bugfix][badge-bugfix] Apply the escape sequences that follow a hyperlink that was never
+  terminated in `update_decoration`, like `parse_decoration` does.
+- ![Bugfix][badge-bugfix] Ignore the CSI sequences terminated by `m` whose parameters are
+  private, like the one that sets the key modifier options of XTerm (`\e[>4;2m`), instead of
+  parsing them as SGR.
+- ![Bugfix][badge-bugfix] Discard the attributes of the first decoration in
+  `update_decoration(decoration, new)` if `new` resets them, and keep a hyperlink that was
+  not written yet if `new` does not change it.
+- ![Bugfix][badge-bugfix] Keep the attributes set after a reset in the same sequence, like
+  the red foreground in `\e[0;31m`, in `replace_default_background`.
+- ![Bugfix][badge-bugfix] Never return a string wider than the field in
+  `fit_string_in_field`. A string that fits in the field was cropped if there was a margin
+  and a continuation character, a string was not cropped if the margin was at least as large
+  as its width, a negative margin enlarged the field, and the space of
+  `add_space_in_continuation_char` was written without the continuation character.
+- ![Bugfix][badge-bugfix] Keep the characters without width that are attached to the
+  previous one, like the combining marks, with their base character in `left_crop`,
+  `right_crop`, `split_string`, `fit_string_in_field`, and `highlight_search`.
+- ![Bugfix][badge-bugfix] Keep the escape sequences that follow a wide character replaced by
+  spaces at the split point after the space in the second string returned by `split_string`.
+- ![Bugfix][badge-bugfix] Restore the decoration left by the previous lines after a
+  highlight in the method of `highlight_search` that receives a vector of lines.
+- ![Bugfix][badge-bugfix] Accept the strings whose characters are not `Char`s, like an
+  `AnnotatedString` of StyledStrings.jl, which threw a `MethodError` in most functions, and
+  always return a `String` from `align_string` and `remove_decorations`.
+- ![Bugfix][badge-bugfix] Do not throw an `OutOfMemoryError` in `align_string_per_line` with
+  a very large field, nor in `left_crop` and `right_crop` with a very negative crop width.
+- ![Bugfix][badge-bugfix] Do not throw a `StackOverflowError` when converting to a
+  `Decoration` a face whose color names faces that name each other.
+
 Version 0.6.1
 -------------
 
