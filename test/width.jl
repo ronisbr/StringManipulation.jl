@@ -64,6 +64,9 @@ end
         "\e]8;;https://example.com\alink\e]8;;\a",
         "\e[38;5;231;48;5;243mcolored\e[0m",
         "a\tb\nc",
+        "\eMabc",
+        "x\e\\abc",
+        "\e7save\e8restore",
     )
         @test printable_textwidth(str) == textwidth(remove_decorations(str))
     end

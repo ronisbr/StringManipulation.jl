@@ -219,3 +219,19 @@ end
         "rest of text", join(first.(parse_ansi_string("\e]8;;bad\nrest of text")))
     )
 end
+
+@testset "Two-Character Escape Sequences" begin
+    # An escape sequence with two characters, like the reverse index, ends at its second
+    # character. Hence, the character after it is printable text.
+    @test printable_textwidth("\eMabc") == 3
+    @test printable_textwidth("x\e\\abc") == 4
+    @test first.(parse_ansi_string("\eMabc")) == ["abc"]
+    @test right_crop("ab\eMcd", 1) == ("ab\eMc", "")
+    @test left_crop("\eMabcd", 1) == ("\eM", "bcd")
+    @test split_string("ab\eMcd", 2) == ("ab\eM", "cd")
+    @test highlight_search("\eMabc", r"b") == "\eMa\e[7mb\e[0mc"
+
+    # Those sequences do not change the decoration.
+    @test parse_decoration("\eM") == Decoration()
+    @test parse_decoration("\eM;1m") == Decoration()
+end

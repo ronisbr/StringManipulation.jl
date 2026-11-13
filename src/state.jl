@@ -33,7 +33,10 @@ function _next_string_state(c::Char, state::Symbol = :text)
     elseif state == :escape_state_begin
         (c == '[') && return :escape_state_opening
         (c == ']') && return :escape_hyperlink_opening
-        (('@' ≤ c ≤ 'Z') || ('\\' ≤ c ≤ '_')) && return :escape_state_1
+
+        # Every other escape sequence that we recognize has only two characters, like the
+        # reverse index (`\x1bM`) and the string terminator (`\x1b\\`). Hence, it ends here.
+        (('@' ≤ c ≤ 'Z') || ('\\' ≤ c ≤ '_')) && return :escape_state_end
 
     elseif state == :escape_state_opening
         return _next_string_state(c, :escape_state_1)
