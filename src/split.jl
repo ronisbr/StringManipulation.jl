@@ -52,7 +52,13 @@ function split_string(str::AbstractString, size::Int)
     previous      = '\0'
     keep_attached = false
 
-    for c in str
+    index      = firstindex(str)
+    last_index = ncodeunits(str)
+
+    while index ≤ last_index
+        i = index
+        c, index = iterate(str, i)
+
         # == String Before the Split Point =================================================
         if size > 0
             state = _next_string_state(c, state)
@@ -70,8 +76,8 @@ function split_string(str::AbstractString, size::Int)
                 # replace it by spaces on both sides so that the printable width of each
                 # part is preserved.
                 if size < 0
-                    write(buf₀, " "^available_width)
-                    write(buf₁, " "^(cw - available_width))
+                    _write_padding(buf₀, available_width)
+                    _write_padding(buf₁, cw - available_width)
                     size = 0
                     keep_attached = false
 
@@ -110,11 +116,12 @@ function split_string(str::AbstractString, size::Int)
                 continue
             end
 
-            # After the first text character, we should add everything to `buf₁`.
-            check_ansi_after_split = false
         end
 
-        write(buf₁, c)
+        # After the first text character, everything goes to `buf₁`. Hence, the rest of the
+        # string is written at once instead of character by character.
+        write(buf₁, SubString(str, i))
+        break
     end
 
     return String(take!(buf₀)), String(take!(buf₁))

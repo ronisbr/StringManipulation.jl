@@ -246,22 +246,26 @@ function left_crop(str::AbstractString, crop_width::Int; keep_escape_seq::Bool =
     previous      = '\0'
     drop_attached = false
 
-    for c in str
+    index      = firstindex(str)
+    last_index = ncodeunits(str)
+
+    while index ≤ last_index
+        i = index
+        c, index = iterate(str, i)
+
         if crop_width ≤ 0
             # The characters without width that are attached to the last cropped one must
             # be cropped with it. Otherwise, they would be attached to whatever precedes
             # the cropped string.
-            if drop_attached
-                if _is_attached_character(previous, c)
-                    previous = c
-                    continue
-                end
-
-                drop_attached = false
+            if drop_attached && _is_attached_character(previous, c)
+                previous = c
+                continue
             end
 
-            write(buf_str, c)
-            continue
+            # Nothing else must be cropped. Hence, the rest of the string is written at
+            # once instead of character by character.
+            write(buf_str, SubString(str, i))
+            break
         end
 
         state = _next_string_state(c, state)
@@ -278,7 +282,7 @@ function left_crop(str::AbstractString, crop_width::Int; keep_escape_seq::Bool =
         # If `crop_width` is negative, it means that we have a character that occupies
         # more than one column. In this case, we fill the string with spaces.
         if crop_width < 0
-            write(buf_str, " "^(-crop_width))
+            _write_padding(buf_str, -crop_width)
             crop_width = 0
         end
 
@@ -380,7 +384,7 @@ function right_crop(
         # occupies more than one column. In this case, we fill the string with
         # spaces.
         if remaining_chars < 0
-            write(buf_str, " "^(-remaining_chars))
+            _write_padding(buf_str, -remaining_chars)
             remaining_chars = 0
             keep_attached   = false
             continue
