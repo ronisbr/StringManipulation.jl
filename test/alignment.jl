@@ -127,3 +127,10 @@ end
 
     @test aligned_str == str
 end
+
+@testset "Huge Field Width" begin
+    # A field much larger than the text must not lead to a huge allocation if no padding
+    # is written.
+    @test align_string_per_line("a\nb", typemax(Int) - 10, :l) == "a\nb"
+    @test align_string_per_line("a\nb", typemax(Int), :l) == "a\nb"
+end

@@ -237,7 +237,7 @@ julia> left_crop("\\e[1mPlease, crop this string.", 8)
 """
 function left_crop(str::AbstractString, crop_width::Int; keep_escape_seq::Bool = true)
     buf_ansi = IOBuffer()
-    buf_str  = IOBuffer(; sizehint = max(0, sizeof(str) - crop_width))
+    buf_str  = IOBuffer(; sizehint = clamp(sizeof(str) - crop_width, 0, sizeof(str)))
     state    = :text
 
     # Last character that was cropped, and whether the characters attached to it, like its
@@ -329,7 +329,7 @@ function right_crop(
     printable_string_width::Int = -1,
 )
     buf_ansi = IOBuffer()
-    buf_str  = IOBuffer(; sizehint = max(0, sizeof(str) - crop_width))
+    buf_str  = IOBuffer(; sizehint = clamp(sizeof(str) - crop_width, 0, sizeof(str)))
     state    = :text
 
     str_width = if printable_string_width < 0
@@ -338,7 +338,8 @@ function right_crop(
         printable_string_width
     end
 
-    remaining_chars = str_width - crop_width
+    # A negative crop width does not crop anything.
+    remaining_chars = str_width - max(crop_width, 0)
 
     # Last character that was kept, and whether the characters attached to it, like its
     # combining marks, must still be kept.

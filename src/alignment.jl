@@ -158,8 +158,9 @@ function align_string_per_line(
 
     # Align each line without materializing the collection of lines. The padding is written
     # directly to the buffer instead of calling `align_string`, which would allocate an
-    # aligned string per line only to copy it here.
-    buf = IOBuffer(; sizehint = sizeof(str) + field_width)
+    # aligned string per line only to copy it here. Notice that the size hint must not
+    # depend on `field_width`, which can be arbitrarily large even if no padding is needed.
+    buf = IOBuffer(; sizehint = sizeof(str))
     first_line = true
 
     for line in eachsplit(str, '\n'; keepempty = true)

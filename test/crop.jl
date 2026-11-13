@@ -288,3 +288,14 @@ end
     @test right_crop("a\nb", 1) == ("a", "")
     @test left_crop("a\nb", 1) == ("", "\nb")
 end
+
+@testset "Huge Crop Width" begin
+    # The crop width is selected by the caller. Hence, it must not be used to size the
+    # buffers without being limited by the size of the string.
+    @test left_crop("abc", -10^15) == ("", "abc")
+    @test right_crop("abc", -10^15) == ("abc", "")
+    @test left_crop("abc", typemin(Int)) == ("", "abc")
+    @test right_crop("abc", typemin(Int)) == ("abc", "")
+    @test left_crop("abc", typemax(Int)) == ("", "")
+    @test right_crop("abc", typemax(Int)) == ("", "")
+end
