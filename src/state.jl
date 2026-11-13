@@ -14,9 +14,10 @@ The following states are possible:
 - `:text`: The character is part of the printable text.
 - `:escape_state_begin`: Beginning of an ANSI escape sequence (`\\x1b`).
 - `:escape_state_opening`: Matches the `[`.
-- `:escape_state_1`: First state of an ANSI escape sequence.
-- `:escape_state_2`: Second state of an ANSI escape sequence.
-- `:escape_state_3`: Third state of an ANSI escape sequence.
+- `:escape_state_1`: Parameter characters of an ANSI escape sequence.
+- `:escape_state_2`: Intermediate characters of an ANSI escape sequence.
+- `:escape_state_3`: Final character of an ANSI escape sequence is expected. This state is
+    accepted, but it is never returned.
 - `:escape_hyperlink_opening`: Beginning of an ANSI hyperlink escape sequence (`]`).
 - `:escape_hyperlink_1`: First state of an ANSI hyperlink escape sequence (`8`).
 - `:escape_hyperlink_2`: Second state of an ANSI hyperlink escape sequence (`;`).
@@ -26,9 +27,11 @@ The following states are possible:
 - `:escape_state_end`: End of an ANSI escape sequence.
 """
 function _next_string_state(c::Char, state::Symbol = :text)
-    if state == :text
-        # Here, we need to check if an escape sequence is found.
-        c == '\x1B' && return :escape_state_begin
+    # The text is by far the most common state. Hence, it is verified first, together with
+    # the end of an escape sequence, after which the string is back in the text.
+    if (state == :text) || (state == :escape_state_end)
+        # Here, we only need to check if a new escape sequence begins, which is done at the
+        # end of this function.
 
     elseif state == :escape_state_begin
         (c == '[') && return :escape_state_opening
@@ -38,16 +41,16 @@ function _next_string_state(c::Char, state::Symbol = :text)
         # reverse index (`\x1bM`) and the string terminator (`\x1b\\`). Hence, it ends here.
         (('@' ≤ c ≤ 'Z') || ('\\' ≤ c ≤ '_')) && return :escape_state_end
 
-    elseif state == :escape_state_opening
-        return _next_string_state(c, :escape_state_1)
-
-    elseif state == :escape_state_1
+    elseif (state == :escape_state_opening) || (state == :escape_state_1)
+        # A control sequence has parameter characters, intermediate characters, and one
+        # final character, in this order.
         ('0' ≤ c ≤ '?') && return :escape_state_1
-        return _next_string_state(c, :escape_state_2)
+        (' ' ≤ c ≤ '/') && return :escape_state_2
+        ('@' ≤ c ≤ '~') && return :escape_state_end
 
     elseif state == :escape_state_2
         (' ' ≤ c ≤ '/') && return :escape_state_2
-        return _next_string_state(c, :escape_state_3)
+        ('@' ≤ c ≤ '~') && return :escape_state_end
 
     elseif state == :escape_state_3
         ('@' ≤ c ≤ '~') && return :escape_state_end
@@ -61,7 +64,7 @@ function _next_string_state(c::Char, state::Symbol = :text)
     elseif state == :escape_hyperlink_2
         (c == ';') && return :escape_hyperlink_3
 
-    elseif state ∈ (:escape_hyperlink_3, :escape_hyperlink_url)
+    elseif (state == :escape_hyperlink_3) || (state == :escape_hyperlink_url)
         # An OSC 8 hyperlink can be terminated by either ST (`\x1b\\`) or BEL (`\a`).
         (c == '\x1B') && return :escape_hyperlink_end
         (c == '\a') && return :escape_state_end
@@ -75,14 +78,10 @@ function _next_string_state(c::Char, state::Symbol = :text)
 
     elseif state == :escape_hyperlink_end
         (c == '\\') && return :escape_state_end
-
-    elseif state == :escape_state_end
-        # We need to recall this function because the next character can be the beginning of
-        # a new ANSI escape sequence.
-        return _next_string_state(c, :text)
     end
 
-    # If we reach this point, `c` cannot continue the sequence we were reading, which is
-    # abandoned. However, an escape character always begins a new sequence.
+    # If we reach this point in the middle of an escape sequence, `c` cannot continue it and
+    # the sequence is abandoned. In any case, an escape character always begins a new
+    # sequence.
     return c == '\x1B' ? :escape_state_begin : :text
 end
