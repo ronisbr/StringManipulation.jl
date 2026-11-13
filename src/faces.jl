@@ -236,7 +236,8 @@ end
 Return the SGR parameters that select `color` for `category`, which is `'3'` for the
 foreground and `'4'` for the background, like `"31"` or `"48;2;0;95;135"`. Return an empty
 string if `color` is `nothing`, if it is the default color of the terminal and `reset` is
-`true` because the reset already selects it, or if **StyledStrings.jl** does not know it.
+`true` because the reset already selects it, if **StyledStrings.jl** does not know it, or if
+it names faces that name each other.
 """
 function _face_color_parameters(
     color::Union{Nothing, SimpleColor}, category::Char, reset::Bool
@@ -247,6 +248,11 @@ function _face_color_parameters(
     default = category == '4' ? _DEFAULT_BACKGROUND : _DEFAULT_FOREGROUND
     (reset && (color == default)) && return ""
 
+    # `termcolor` follows the colors that name another face without any limit. Hence, we
+    # must resolve them here, or faces that name each other would overflow the stack.
+    color = _resolve_face_color(color)
+    isnothing(color) && return ""
+
     # `termcolor` writes the entire escape sequence `\e[<parameters>m`, or nothing if it
     # does not know the color. Hence, we must strip the CSI and the final byte.
     buf = IOBuffer()
@@ -255,4 +261,28 @@ function _face_color_parameters(
     isempty(sequence) && return ""
 
     return String(SubString(sequence, ncodeunits(_CSI) + 1, ncodeunits(sequence) - 1))
+end
+
+"""
+    _resolve_face_color(color::SimpleColor) -> Union{Nothing, SimpleColor}
+
+Return the color selected by `color` after following the faces it names, like
+**StyledStrings.jl** does: a symbol that names a face selects the foreground of that face,
+until a 24-bit color, the default color, or a color that names itself, like the 16 terminal
+colors, is found. Return `nothing` if no such color is found after following
+`_MAX_FACE_COLOR_DEPTH` faces, which happens if the faces name each other.
+"""
+function _resolve_face_color(color::SimpleColor)
+    for _ in 1:_MAX_FACE_COLOR_DEPTH
+        value = color.value
+
+        ((value isa _RGBTuple) || (value === :default)) && return color
+
+        foreground = StyledStrings.getface(value).foreground
+        (foreground == color) && return color
+
+        color = foreground
+    end
+
+    return nothing
 end

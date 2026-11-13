@@ -105,5 +105,14 @@ end
             face_color_rgb(_SimpleColor(:blue))
         @test face_color_rgb(_SimpleColor(:sm_cycle_a)) === nothing
         @test face_color_rgb(_SimpleColor(:sm_self)) === nothing
+
+        # The conversion to a decoration must not follow the faces that name each other
+        # without any limit.
+        @test Decoration(_Face(; foreground = :sm_test_a)).foreground == "34"
+        @test Decoration(_Face(; background = :sm_test_a)).background == "44"
+        @test Decoration(_Face(; foreground = :sm_cycle_a)).foreground == ""
+        @test Decoration(_Face(; background = :sm_cycle_b)).background == ""
+        @test Decoration(_Face(; foreground = :sm_self)) ==
+            Decoration(_Face(; foreground = :this_face_does_not_exist))
     end
 end
