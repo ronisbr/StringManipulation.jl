@@ -305,8 +305,8 @@ function _apply_escape_sequence(
         )
 
     elseif introducer == UInt8(']')
-        # The URL of an OSC 8 hyperlink is after `\e]8;;` and before the terminator, which is
-        # either BEL (`\a`) or ST (`\e\\`).
+        # The URL of an OSC 8 hyperlink is after `\e]8;;` and before the terminator, which
+        # is either BEL (`\a`) or ST (`\e\\`).
         terminator = last_index - (codeunit(str, last_index) == 0x07 ? 0 : 1)
         url = SubString(str, first_index + 5, prevind(str, terminator))
 

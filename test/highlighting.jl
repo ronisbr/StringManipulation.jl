@@ -68,6 +68,26 @@ end
     @test hstr == expected
 end
 
+@testset "Highlight Searches With Decorations From Previous Lines" begin
+    # The decoration left by the previous lines must be restored after a highlight, like
+    # when the text is a single string.
+    @test highlight_search(["\e[33mab", "cd ef"], r"d") == "\e[33mab\nc\e[7md\e[0m\e[33m ef"
+    @test highlight_search(["\e[33mab", "cd ef"], r"d") ==
+        highlight_search("\e[33mab\ncd ef", r"d")
+    @test highlight_search(["\e[33mab", "cd", "ef gh"], r"f") ==
+        "\e[33mab\ncd\ne\e[7mf\e[0m\e[33m gh"
+
+    # A reset in a previous line is not written again.
+    @test highlight_search(["\e[33mab\e[0m", "cd ef"], r"d") ==
+        "\e[33mab\e[0m\nc\e[7md\e[0m ef"
+    @test highlight_search(["\e[33mab\e[0;1m", "cd ef"], r"d") ==
+        "\e[33mab\e[0;1m\nc\e[7md\e[0m\e[1m ef"
+
+    # Only the lines that are written are considered.
+    @test highlight_search(["\e[33mab", "cd ef"], r"d"; start_line = 2) ==
+        "c\e[7md\e[0m ef"
+end
+
 @testset "Highlight Searches With Out-of-Range Lines" begin
     lines = ["a", "b"]
     matches = Dict(1 => [(1, 1)])

@@ -71,29 +71,36 @@ function highlight_search(
         num_matches += length(search_matches[l])
     end
 
+    # Decoration at the beginning of the line being processed, which is the one left by the
+    # previous lines that were written. It must be restored after each highlight.
+    decoration = Decoration()
+
     for l in start_line:end_line
         if haskey(search_matches, l)
-            line_active_match = active_match - num_matches
-
             search_matches_l = search_matches[l]
 
-            write(
+            decoration = _highlight_search!(
                 buf,
-                highlight_search(
-                    lines[l],
-                    search_matches_l;
-                    active_match = line_active_match,
-                    highlight,
-                    active_highlight,
-                    min_column,
-                    max_column,
-                ),
+                lines[l],
+                search_matches_l,
+                decoration,
+                active_highlight,
+                active_match - num_matches,
+                highlight,
+                max_column,
+                min_column,
+                1,
             )
 
             num_matches += length(search_matches_l)
         else
             write(buf, lines[l])
+            decoration = update_decoration(decoration, lines[l])
         end
+
+        # A reset in this line was already written. Hence, it must not be written again
+        # when the decoration is restored in the next lines.
+        decoration.reset && (decoration = Decoration(decoration; reset = false))
 
         (l != end_line) && write(buf, '\n')
     end
@@ -150,9 +157,67 @@ function highlight_search(
     min_column::Int = 0,
     start_column::Int = 1,
 )
-    num_matches = length(search_matches)
+    isempty(search_matches) && return String(str)
 
-    (num_matches == 0) && return String(str)
+    h_str = IOBuffer(; sizehint = sizeof(str))
+
+    _highlight_search!(
+        h_str,
+        str,
+        search_matches,
+        Decoration(),
+        active_highlight,
+        active_match,
+        highlight,
+        max_column,
+        min_column,
+        start_column,
+    )
+
+    return String(take!(h_str))
+end
+
+function highlight_search(str::AbstractString, regex::Regex; kwargs...)
+    search_matches = string_search(str, regex)
+    return highlight_search(str, search_matches; kwargs...)
+end
+
+############################################################################################
+#                                    Private Functions                                     #
+############################################################################################
+
+"""
+    _highlight_search!(
+        h_str::IOBuffer,
+        str::AbstractString,
+        search_matches::Vector{Tuple{Int, Int}},
+        decoration::Decoration,
+        active_highlight::String,
+        active_match::Int,
+        highlight::String,
+        max_column::Int,
+        min_column::Int,
+        start_column::Int
+    ) -> Decoration
+
+Write `str` to `h_str` with the `search_matches` highlighted, and return the decoration at
+the end of `str`. `decoration` is the decoration in effect at the beginning of `str`, which
+is restored after a highlight that ends before any other escape sequence. The other
+arguments are the keywords of [`highlight_search`](@ref).
+"""
+function _highlight_search!(
+    h_str::IOBuffer,
+    str::AbstractString,
+    search_matches::Vector{Tuple{Int, Int}},
+    decoration::Decoration,
+    active_highlight::String,
+    active_match::Int,
+    highlight::String,
+    max_column::Int,
+    min_column::Int,
+    start_column::Int,
+)
+    num_matches = length(search_matches)
 
     # The matches are sorted by their initial column. Hence, we can use a binary search to
     # find the first and the last match that can be visible in this view, avoiding a scan
@@ -188,11 +253,6 @@ function highlight_search(
         end
         last_match = high
     end
-
-    h_str = IOBuffer(; sizehint = sizeof(str))
-
-    # Current decoration of the string, considering every escape sequence seen so far.
-    decoration = Decoration()
 
     state = :text
 
@@ -334,7 +394,7 @@ function highlight_search(
     # If a match extends past the end of the string, we still must close its highlight.
     in_match && write(h_str, _RESET_DECORATIONS, String(decoration))
 
-    return String(take!(h_str))
+    return decoration
 end
 
 """
@@ -412,9 +472,4 @@ function _apply_match_boundaries!(
     end
 
     return match_index, match_end_column, in_match
-end
-
-function highlight_search(str::AbstractString, regex::Regex; kwargs...)
-    search_matches = string_search(str, regex)
-    return highlight_search(str, search_matches; kwargs...)
 end
