@@ -335,7 +335,6 @@ function right_crop(
 )
     str      = _native_string(str)
     buf_ansi = IOBuffer()
-    buf_str  = IOBuffer(; sizehint = clamp(sizeof(str) - crop_width, 0, sizeof(str)))
     state    = :text
 
     str_width = if printable_string_width < 0
@@ -347,20 +346,32 @@ function right_crop(
     # A negative crop width does not crop anything.
     remaining_chars = str_width - max(crop_width, 0)
 
+    # The cropped string is the beginning of `str` up to its last kept character, whose
+    # index is stored here, followed by the spaces that replace a wide character that could
+    # not be entirely kept. Hence, it is not written character by character.
+    last_kept = 0
+    padding   = 0
+
     # Last character that was kept, and whether the characters attached to it, like its
     # combining marks, must still be kept.
     previous      = '\0'
     keep_attached = false
 
-    for c in str
+    index      = firstindex(str)
+    last_index = ncodeunits(str)
+
+    while index ≤ last_index
+        i = index
+        c, index = iterate(str, i)
+
         state = _next_string_state(c, state)
 
         if remaining_chars <= 0
             # The characters without width that are attached to the last kept one must be
             # kept with it.
             if keep_attached && (state == :text) && _is_attached_character(previous, c)
-                write(buf_str, c)
-                previous = c
+                last_kept = i
+                previous  = c
                 continue
             end
 
@@ -371,30 +382,31 @@ function right_crop(
             continue
         end
 
-        # If we are not in a text section, just write the character to the ANSI buffer.
+        # The escape sequences before the crop point are kept.
         if state != :text
-            write(buf_str, c)
+            last_kept = i
             continue
         end
 
-        Δ = textwidth(c)
-        remaining_chars -= Δ
+        remaining_chars -= textwidth(c)
 
         # If `remaining_chars` is negative, it means that we have a character that
         # occupies more than one column. In this case, we fill the string with
         # spaces.
         if remaining_chars < 0
-            _write_padding(buf_str, -remaining_chars)
+            padding         = -remaining_chars
             remaining_chars = 0
             keep_attached   = false
             continue
         end
 
-        write(buf_str, c)
-
+        last_kept     = i
         previous      = c
         keep_attached = true
     end
 
-    return String(take!(buf_str)), String(take!(buf_ansi))
+    cropped_str = String(SubString(str, firstindex(str), last_kept))
+    (padding > 0) && (cropped_str *= " "^padding)
+
+    return cropped_str, String(take!(buf_ansi))
 end
