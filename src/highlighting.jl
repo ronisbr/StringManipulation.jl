@@ -393,7 +393,10 @@ function _highlight_search!(
     )
 
     # If a match extends past the end of the string, we still must close its highlight.
-    in_match && write(h_str, _RESET_DECORATIONS, String(decoration))
+    if in_match
+        write(h_str, _RESET_DECORATIONS)
+        _write_decoration(h_str, decoration)
+    end
 
     return decoration
 end
@@ -447,7 +450,8 @@ function _apply_match_boundaries!(
         if in_match
             (column < match_end_column) && break
 
-            write(h_str, _RESET_DECORATIONS, String(decoration))
+            write(h_str, _RESET_DECORATIONS)
+            _write_decoration(h_str, decoration)
             in_match = false
             match_index += 1
 

@@ -219,7 +219,7 @@ function replace_default_background(str::AbstractString, new_background::Abstrac
                     d; background = d.background == "49" ? "" : d.background, reset = false
                 )
 
-                write(buf_new_str, String(current_decoration))
+                _write_decoration(buf_new_str, current_decoration)
             end
 
         elseif d.background == "49"
@@ -249,7 +249,7 @@ function replace_default_background(str::AbstractString, new_background::Abstrac
                     hyperlink_url_changed = d.hyperlink_url_changed,
                 )
 
-                write(buf_new_str, String(new_decoration))
+                _write_decoration(buf_new_str, new_decoration)
             end
 
         else
@@ -420,7 +420,18 @@ function String(d::Decoration)
     d === _DEFAULT_DECORATION && return ""
 
     buf = IOBuffer(; sizehint = 32)
+    _write_decoration(buf, d)
 
+    return String(take!(buf))
+end
+
+"""
+    _write_decoration(buf::IOBuffer, d::Decoration) -> Nothing
+
+Write to `buf` the escape sequences that render the decoration `d`, which are the ones
+returned by `String(d)`. Writing them directly avoids allocating that string.
+"""
+function _write_decoration(buf::IOBuffer, d::Decoration)
     # Check if we must change the hyperlink. Notice that a reset **does not** clean it.
     d.hyperlink_url_changed && write(buf, "\x1B]8;;", d.hyperlink_url, "\x1B\\")
 
@@ -456,7 +467,7 @@ function String(d::Decoration)
 
     (n > 0) && write(buf, 'm')
 
-    return String(take!(buf))
+    return nothing
 end
 
 # Write the SGR parameter `parameter` to `buf` if `condition` is `true`. The parameter is
