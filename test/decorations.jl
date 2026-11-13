@@ -299,6 +299,15 @@ end
 
     # The background must not be written twice in a row when nothing is written in between.
     @test replace_default_background("\e[49mX", "44") == "\e[44mX\e[49m"
+
+    # The attributes that follow a reset in the same sequence must be preserved.
+    @test replace_default_background("\e[0;31mabc", "43") ==
+        "\e[43m\e[0m\e[43m\e[31mabc\e[49m"
+    @test replace_default_background("\e[0;41mabc", "43") == "\e[43m\e[0m\e[43m\e[41mabc"
+    @test replace_default_background("x\e[0;49;1my", "43") ==
+        "\e[43mx\e[0m\e[43m\e[1my\e[49m"
+    @test replace_default_background("x\e[0;1;31merror:\e[0m msg", "43") ==
+        "\e[43mx\e[0m\e[43m\e[31;1merror:\e[0m\e[43m msg\e[49m"
 end
 
 @testset "Unterminated Escape Sequences" begin

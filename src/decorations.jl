@@ -210,7 +210,15 @@ function replace_default_background(str::AbstractString, new_background::Abstrac
             if str_i <= str_code_units
                 write(buf_new_str, _CSI, "0m", _CSI, new_background, "m")
                 background_set_at = position(buf_new_str)
-                current_decoration = Decoration()
+
+                # The same sequence can set other attributes after the reset, like in
+                # `\e[0;31m`, which must be kept. Notice that the default background was
+                # already replaced.
+                current_decoration = Decoration(
+                    d; background = d.background == "49" ? "" : d.background, reset = false
+                )
+
+                write(buf_new_str, String(current_decoration))
             end
 
         elseif d.background == "49"
