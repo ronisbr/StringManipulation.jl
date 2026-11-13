@@ -136,6 +136,36 @@ function _next_sgr_parameter(code::AbstractString, i::Int, require_value::Bool =
 end
 
 """
+    _extended_color_parameters(
+        code::AbstractString,
+        first_index::Int,
+        last_index::Int,
+        values::Vararg{Int, N}
+    ) -> String where {N}
+
+Return the SGR parameters that select an extended color, like `"38;5;201"`, given their
+`values`, which were read from the byte index `first_index` to `last_index` of `code`.
+
+The parameters are almost always written in `code` exactly like we write them. In this
+case, they are copied from `code`, which is much faster than converting each value to a
+string again.
+"""
+function _extended_color_parameters(
+    code::AbstractString, first_index::Int, last_index::Int, values::Vararg{Int, N}
+) where {N}
+    # The parameters have only digits and separators. Hence, if they have the same length
+    # as our representation, they are equal to it. They are longer if a value has leading
+    # zeros.
+    canonical_length = N - 1 + sum(ndigits, values)
+
+    if last_index - first_index + 1 == canonical_length
+        return String(SubString(code, first_index, last_index))
+    end
+
+    return join(values, ';')
+end
+
+"""
     _parse_ansi_decoration_code(decoration::Decoration, code::AbstractString) -> Decoration
 
 Parse the ANSI decoration `code`, which contains only the parameters of an SGR sequence, and
@@ -161,6 +191,9 @@ function _parse_ansi_decoration_code(decoration::Decoration, code::AbstractStrin
     last_index = ncodeunits(code)
 
     while pos ≤ last_index + 1
+        # Index where the parameter being read begins.
+        parameter_start = pos
+
         code_i, pos, found = _next_sgr_parameter(code, pos)
         found || continue
 
@@ -215,10 +248,10 @@ function _parse_ansi_decoration_code(decoration::Decoration, code::AbstractStrin
             strikethrough = inactive
 
         elseif (30 ≤ code_i ≤ 37) || (code_i == 39) || (90 ≤ code_i ≤ 97)
-            foreground = string(code_i)
+            foreground = @inbounds _SGR_COLOR_PARAMETERS[code_i]
 
         elseif (40 ≤ code_i ≤ 47) || (code_i == 49) || (100 ≤ code_i ≤ 107)
-            background = string(code_i)
+            background = @inbounds _SGR_COLOR_PARAMETERS[code_i]
 
             # 256-color and true-color (24-bit) support. Both the foreground (38) and the
             # background (48) use the same syntax, which takes additional parameters.
@@ -233,7 +266,9 @@ function _parse_ansi_decoration_code(decoration::Decoration, code::AbstractStrin
                 color_code, pos, found_color = _next_sgr_parameter(code, pos, true)
 
                 if found_color
-                    color = string(code_i, ";5;", color_code)
+                    color = _extended_color_parameters(
+                        code, parameter_start, pos - 2, code_i, 5, color_code
+                    )
                     is_foreground ? (foreground = color) : (background = color)
                 end
 
@@ -245,7 +280,9 @@ function _parse_ansi_decoration_code(decoration::Decoration, code::AbstractStrin
                 color_b, pos, found_b = _next_sgr_parameter(code, pos, true)
 
                 if found_r && found_g && found_b
-                    color = string(code_i, ";2;", color_r, ";", color_g, ";", color_b)
+                    color = _extended_color_parameters(
+                        code, parameter_start, pos - 2, code_i, 2, color_r, color_g, color_b
+                    )
                     is_foreground ? (foreground = color) : (background = color)
                 end
             end

@@ -87,6 +87,20 @@ end
     @test decoration.background == "48;2;216;210;203"
 end
 
+@testset "Extended Colors With Leading Zeros" begin
+    # The parameters are always stored without leading zeros, even if they are copied from
+    # the sequence when they have none.
+    @test parse_decoration("\e[38;5;201m").foreground == "38;5;201"
+    @test parse_decoration("\e[038;05;0201m").foreground == "38;5;201"
+    @test parse_decoration("\e[48;2;1;2;3m").background == "48;2;1;2;3"
+    @test parse_decoration("\e[48;2;001;02;3m").background == "48;2;1;2;3"
+    @test parse_decoration("\e[1;38;5;0;4m").foreground == "38;5;0"
+    @test parse_decoration("\e[38;5;7;48;2;0;0;0m") ==
+        Decoration(; foreground = "38;5;7", background = "48;2;0;0;0")
+    @test parse_decoration("\e[031;0107m") ==
+        Decoration(; foreground = "31", background = "107")
+end
+
 @testset "SGR Parameter Scanning" begin
     parse_code(code) = StringManipulation._parse_ansi_decoration_code(Decoration(), code)
 

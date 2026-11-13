@@ -28,6 +28,11 @@ const _REGEX_ANSI_SEQUENCES = Regex(
 # a string of spaces.
 const _SPACES = " "^64
 
+# SGR parameters from 1 to 107 as strings, so that the parameters that select one of the
+# 16 terminal colors or the default color, like `"31"`, are not allocated when a sequence
+# is parsed.
+const _SGR_COLOR_PARAMETERS = String[string(i) for i in 1:107]
+
 # Escape sequence that reset all decorations.
 const _RESET_DECORATIONS = _CSI * "0m"
 
