@@ -246,13 +246,7 @@ function left_crop(str::AbstractString, crop_width::Int; keep_escape_seq::Bool =
     previous      = '\0'
     drop_attached = false
 
-    index      = firstindex(str)
-    last_index = ncodeunits(str)
-
-    while index ≤ last_index
-        i = index
-        c, index = iterate(str, i)
-
+    for (i, c) in pairs(str)
         if crop_width ≤ 0
             # The characters without width that are attached to the last cropped one must
             # be cropped with it. Otherwise, they would be attached to whatever precedes
@@ -357,13 +351,7 @@ function right_crop(
     previous      = '\0'
     keep_attached = false
 
-    index      = firstindex(str)
-    last_index = ncodeunits(str)
-
-    while index ≤ last_index
-        i = index
-        c, index = iterate(str, i)
-
+    for (i, c) in pairs(str)
         state = _next_string_state(c, state)
 
         if remaining_chars <= 0

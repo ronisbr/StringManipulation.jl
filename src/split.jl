@@ -52,13 +52,7 @@ function split_string(str::AbstractString, size::Int)
     previous      = '\0'
     keep_attached = false
 
-    index      = firstindex(str)
-    last_index = ncodeunits(str)
-
-    while index ≤ last_index
-        i = index
-        c, index = iterate(str, i)
-
+    for (i, c) in pairs(str)
         # == String Before the Split Point =================================================
         if size > 0
             state = _next_string_state(c, state)
