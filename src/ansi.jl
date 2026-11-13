@@ -136,33 +136,28 @@ function _next_sgr_parameter(code::AbstractString, i::Int, require_value::Bool =
 end
 
 """
-    _extended_color_parameters(
+    _copy_sgr_parameters(
         code::AbstractString,
         first_index::Int,
         last_index::Int,
-        values::Vararg{Int, N}
-    ) -> String where {N}
+        canonical_length::Int
+    ) -> Union{Nothing, String}
 
-Return the SGR parameters that select an extended color, like `"38;5;201"`, given their
-`values`, which were read from the byte index `first_index` to `last_index` of `code`.
+Return a copy of the SGR parameters of `code` from the byte index `first_index` to
+`last_index` if they are written exactly like we write them, which has `canonical_length`
+bytes, or `nothing` otherwise.
 
-The parameters are almost always written in `code` exactly like we write them. In this
-case, they are copied from `code`, which is much faster than converting each value to a
-string again.
+The parameters of an extended color, like `38;5;201`, are almost always written like that.
+Copying them is much faster than converting each value to a string again.
 """
-function _extended_color_parameters(
-    code::AbstractString, first_index::Int, last_index::Int, values::Vararg{Int, N}
-) where {N}
+function _copy_sgr_parameters(
+    code::AbstractString, first_index::Int, last_index::Int, canonical_length::Int
+)
     # The parameters have only digits and separators. Hence, if they have the same length
     # as our representation, they are equal to it. They are longer if a value has leading
     # zeros.
-    canonical_length = N - 1 + sum(ndigits, values)
-
-    if last_index - first_index + 1 == canonical_length
-        return String(SubString(code, first_index, last_index))
-    end
-
-    return join(values, ';')
+    (last_index - first_index + 1 == canonical_length) || return nothing
+    return String(SubString(code, first_index, last_index))
 end
 
 """
@@ -266,9 +261,14 @@ function _parse_ansi_decoration_code(decoration::Decoration, code::AbstractStrin
                 color_code, pos, found_color = _next_sgr_parameter(code, pos, true)
 
                 if found_color
-                    color = _extended_color_parameters(
-                        code, parameter_start, pos - 2, code_i, 5, color_code
+                    color = _copy_sgr_parameters(
+                        code,
+                        parameter_start,
+                        pos - 2,
+                        ndigits(code_i) + 3 + ndigits(color_code),
                     )
+
+                    isnothing(color) && (color = string(code_i, ";5;", color_code))
                     is_foreground ? (foreground = color) : (background = color)
                 end
 
@@ -280,9 +280,18 @@ function _parse_ansi_decoration_code(decoration::Decoration, code::AbstractStrin
                 color_b, pos, found_b = _next_sgr_parameter(code, pos, true)
 
                 if found_r && found_g && found_b
-                    color = _extended_color_parameters(
-                        code, parameter_start, pos - 2, code_i, 2, color_r, color_g, color_b
+                    color = _copy_sgr_parameters(
+                        code,
+                        parameter_start,
+                        pos - 2,
+                        ndigits(code_i) + 5 + ndigits(color_r) + ndigits(color_g) +
+                        ndigits(color_b),
                     )
+
+                    if isnothing(color)
+                        color = string(code_i, ";2;", color_r, ";", color_g, ";", color_b)
+                    end
+
                     is_foreground ? (foreground = color) : (background = color)
                 end
             end

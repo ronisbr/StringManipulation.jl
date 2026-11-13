@@ -100,7 +100,9 @@ function highlight_search(
 
         # A reset in this line was already written. Hence, it must not be written again
         # when the decoration is restored in the next lines.
-        decoration.reset && (decoration = Decoration(decoration; reset = false))
+        if decoration.reset
+            decoration = _replace_background(decoration, decoration.background, false)
+        end
 
         (l != end_line) && write(buf, '\n')
     end

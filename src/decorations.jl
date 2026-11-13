@@ -184,8 +184,8 @@ function replace_default_background(str::AbstractString, new_background::Abstrac
                 # The same sequence can set other attributes after the reset, like in
                 # `\e[0;31m`, which must be kept. Notice that the default background was
                 # already replaced.
-                current_decoration = Decoration(
-                    d; background = d.background == "49" ? "" : d.background, reset = false
+                current_decoration = _replace_background(
+                    d, d.background == "49" ? "" : d.background, false
                 )
 
                 _write_decoration(buf_new_str, current_decoration)
@@ -204,7 +204,7 @@ function replace_default_background(str::AbstractString, new_background::Abstrac
                     String(new_background)
                 end
 
-                _write_decoration(buf_new_str, Decoration(d; background))
+                _write_decoration(buf_new_str, _replace_background(d, background))
             end
 
         else
@@ -284,7 +284,51 @@ Return `decoration` with its hyperlink replaced by `hyperlink_url`, marking the 
 as changed. All the other properties are kept.
 """
 function _apply_hyperlink(decoration::Decoration, hyperlink_url::String)
-    return Decoration(decoration; hyperlink_url, hyperlink_url_changed = true)
+    return Decoration(
+        decoration.foreground,
+        decoration.background,
+        decoration.bold,
+        decoration.faint,
+        decoration.italic,
+        decoration.reversed,
+        decoration.underline,
+        decoration.strikethrough,
+        decoration.reset,
+        hyperlink_url,
+        true,
+    )
+end
+
+"""
+    _replace_background(
+        decoration::Decoration,
+        background::String,
+        reset::Bool = decoration.reset
+    ) -> Decoration
+
+Return `decoration` with its background replaced by `background` and its reset by `reset`.
+All the other properties are kept.
+
+This function exists because the constructor that copies a decoration receives keywords,
+and each combination of keywords used in this package would be compiled and cached,
+increasing its loading time.
+"""
+function _replace_background(
+    decoration::Decoration, background::String, reset::Bool = decoration.reset
+)
+    return Decoration(
+        decoration.foreground,
+        background,
+        decoration.bold,
+        decoration.faint,
+        decoration.italic,
+        decoration.reversed,
+        decoration.underline,
+        decoration.strikethrough,
+        reset,
+        decoration.hyperlink_url,
+        decoration.hyperlink_url_changed,
+    )
 end
 
 """
