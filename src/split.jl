@@ -72,6 +72,12 @@ function split_string(str::AbstractString, size::Int)
                     write(buf₁, " "^(cw - available_width))
                     size = 0
                     keep_attached = false
+
+                    # The space that replaces the character after the split point was
+                    # already written. Hence, the escape sequences after this character
+                    # must follow that space instead of being moved before it.
+                    check_ansi_after_split = false
+
                     continue
                 end
 

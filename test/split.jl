@@ -56,6 +56,14 @@
     @test result == ("\e]8;;https://ronanarraes.com\e\\My Web", "site\e]8;;\e\\ Test Test")
 end
 
+@testset "Escape Sequences After a Wide Character" begin
+    # If a wide character is replaced by spaces at the split point, the escape sequences
+    # after it must not be moved before the space in the second string.
+    @test split_string("a你\e[41mb", 2) == ("a ", " \e[41mb")
+    @test split_string("a你\e[41mb", 3) == ("a你\e[41m", "b")
+    @test split_string("a你\e[41mb", 1) == ("a", "你\e[41mb")
+end
+
 @testset "Combining Characters" begin
     # A combining mark must stay with its base character.
     @test split_string("e\u0301abc", 1) == ("e\u0301", "abc")
