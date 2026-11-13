@@ -284,10 +284,14 @@ function _apply_escape_sequence(
     introducer = codeunit(str, first_index + 1)
 
     if introducer == UInt8('[')
-        # Only the CSI sequences terminated by `m` are SGR. Notice that the parameters are
-        # parsed in place, without copying them to a new string.
+        # Only the CSI sequences terminated by `m` are SGR. However, a parameter string that
+        # begins with one of the characters `<=>?` is reserved for private use, like the
+        # sequence that sets the key modifier options of XTerm (`\e[>4;2m`). Hence, such a
+        # sequence is not SGR either.
         (codeunit(str, last_index) == UInt8('m')) || return decoration
+        (UInt8('<') ≤ codeunit(str, first_index + 2) ≤ UInt8('?')) && return decoration
 
+        # Notice that the parameters are parsed in place, without copying them.
         return _parse_ansi_decoration_code(
             decoration, SubString(str, first_index + 2, last_index - 1)
         )

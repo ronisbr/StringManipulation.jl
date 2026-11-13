@@ -194,6 +194,15 @@ end
 
     # They also must not be counted as printable text.
     @test printable_textwidth("a\e[1Ab\e[0Kc") == 3
+
+    # A sequence terminated by `m` whose parameters are private is not SGR.
+    for code in ("\e[>4;2m", "\e[?1m", "\e[<31m", "\e[=7m")
+        @test parse_decoration(code) == Decoration()
+        @test printable_textwidth(code) == 0
+    end
+
+    @test parse_decoration("\e[1m\e[>4;2m").bold == StringManipulation.active
+    @test parse_decoration("\e[1m\e[>4;2m").faint == StringManipulation.unchanged
 end
 
 @testset "Hyperlink Terminators" begin
