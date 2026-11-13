@@ -521,4 +521,34 @@ end
     @test decoration.reversed == StringManipulation.inactive
     @test decoration.hyperlink_url == "https://ronanarraes.com"
     @test decoration.hyperlink_url_changed == true
+
+    # A hyperlink that was not written yet must not be lost.
+    new_decoration = Decoration(; bold = StringManipulation.active)
+    decoration = update_decoration(decoration, new_decoration)
+
+    @test decoration.bold == StringManipulation.active
+    @test decoration.hyperlink_url == "https://ronanarraes.com"
+    @test decoration.hyperlink_url_changed == true
+
+    # A reset discards the attributes, but not the hyperlink.
+    decoration = update_decoration(
+        decoration, Decoration(; reset = true, italic = StringManipulation.active)
+    )
+
+    @test decoration.foreground == ""
+    @test decoration.background == ""
+    @test decoration.bold == StringManipulation.unchanged
+    @test decoration.italic == StringManipulation.active
+    @test decoration.reversed == StringManipulation.unchanged
+    @test decoration.reset == true
+    @test decoration.hyperlink_url == "https://ronanarraes.com"
+    @test decoration.hyperlink_url_changed == true
+
+    # Both methods must lead to the same escape sequence.
+    decoration = Decoration(; foreground = "31", bold = StringManipulation.active)
+
+    for code in ("\e[0m", "\e[0;4m", "\e[32;22m", "\e]8;;url\e\\\e[1m")
+        @test String(update_decoration(decoration, parse_decoration(code))) ==
+            String(update_decoration(decoration, code))
+    end
 end

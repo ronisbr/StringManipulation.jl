@@ -338,6 +338,10 @@ Update the current `decoration` given the decorations in the string `code` or in
 
 Each complete escape sequence in `code` is applied in order, whereas the text and the
 sequences that were never terminated are ignored.
+
+The attributes that `new` changes replace the ones in `decoration`. If `new` resets the
+attributes, all the attributes in `decoration` are discarded first. In both cases, the
+hyperlink is replaced only if `new` changes it.
 """
 function update_decoration(decoration::Decoration, code::AbstractString)
     state = :text
@@ -363,42 +367,26 @@ function update_decoration(decoration::Decoration, code::AbstractString)
 end
 
 function update_decoration(decoration::Decoration, new::Decoration)
-    foreground    = decoration.foreground
-    background    = decoration.background
-    bold          = decoration.bold
-    faint         = decoration.faint
-    italic        = decoration.italic
-    underline     = decoration.underline
-    strikethrough = decoration.strikethrough
-    reset         = decoration.reset
-    reversed      = decoration.reversed
-    hl_url        = decoration.hyperlink_url
+    # If `new` resets the attributes, every attribute in `decoration` is discarded before
+    # the ones in `new` are applied. Notice that a reset does not change the hyperlink.
+    base = new.reset ? _DEFAULT_DECORATION : decoration
 
-    hl_url_changed = new.hyperlink_url_changed
-
-    !isempty(new.foreground) && (foreground = new.foreground)
-    !isempty(new.background) && (background = new.background)
-    new.bold != unchanged && (bold = new.bold)
-    new.faint != unchanged && (faint = new.faint)
-    new.italic != unchanged && (italic = new.italic)
-    new.underline != unchanged && (underline = new.underline)
-    new.strikethrough != unchanged && (strikethrough = new.strikethrough)
-    new.reset && (reset = true)
-    new.reversed != unchanged && (reversed = new.reversed)
-    hl_url_changed && (hl_url = new.hyperlink_url)
+    # A hyperlink that is pending in `decoration` must still be written if `new` does not
+    # change it.
+    hyperlink_url = new.hyperlink_url_changed ? new.hyperlink_url : decoration.hyperlink_url
 
     return Decoration(
-        foreground,
-        background,
-        bold,
-        faint,
-        italic,
-        reversed,
-        underline,
-        strikethrough,
-        reset,
-        hl_url,
-        hl_url_changed,
+        isempty(new.foreground) ? base.foreground : new.foreground,
+        isempty(new.background) ? base.background : new.background,
+        new.bold == unchanged ? base.bold : new.bold,
+        new.faint == unchanged ? base.faint : new.faint,
+        new.italic == unchanged ? base.italic : new.italic,
+        new.reversed == unchanged ? base.reversed : new.reversed,
+        new.underline == unchanged ? base.underline : new.underline,
+        new.strikethrough == unchanged ? base.strikethrough : new.strikethrough,
+        decoration.reset || new.reset,
+        hyperlink_url,
+        decoration.hyperlink_url_changed || new.hyperlink_url_changed,
     )
 end
 
