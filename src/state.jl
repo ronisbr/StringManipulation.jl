@@ -82,5 +82,7 @@ function _next_string_state(c::Char, state::Symbol = :text)
         return _next_string_state(c, :text)
     end
 
-    return :text
+    # If we reach this point, `c` cannot continue the sequence we were reading, which is
+    # abandoned. However, an escape character always begins a new sequence.
+    return c == '\x1B' ? :escape_state_begin : :text
 end

@@ -191,13 +191,13 @@ function highlight_search(
 
     h_str = IOBuffer(; sizehint = sizeof(str))
 
-    # Buffer to accumulate the ANSI escape sequence we are currently processing.
-    buf_ansi = IOBuffer()
-
     # Current decoration of the string, considering every escape sequence seen so far.
     decoration = Decoration()
 
     state = :text
+
+    # Index of the escape character of the sequence we are currently processing.
+    sequence_start = 0
 
     # Printable column of the character we are processing. The first character of `str` is
     # at `start_column` because the string was already cropped by the caller.
@@ -207,22 +207,26 @@ function highlight_search(
     match_end_column = 0
     in_match         = false
 
-    for c in str
+    index = firstindex(str)
+
+    while index ≤ ncodeunits(str)
+        i = index
+        c, index = iterate(str, i)
+
         state = _next_string_state(c, state)
 
         # == ANSI Escape Sequences =========================================================
 
         if state != :text
-            write(buf_ansi, c)
+            # Inside a match, the escape sequences must not be written because they would
+            # override the highlight decoration. They are applied again when the match ends.
+            in_match || write(h_str, c)
 
-            if state == :escape_state_end
-                ansi = String(take!(buf_ansi))
-                decoration = update_decoration(decoration, ansi)
+            if state == :escape_state_begin
+                sequence_start = i
 
-                # Inside a match, the escape sequences must not be written because they
-                # would override the highlight decoration. They are applied again when the
-                # match ends.
-                in_match || write(h_str, ansi)
+            elseif state == :escape_state_end
+                decoration = _apply_escape_sequence(decoration, str, sequence_start, i)
             end
 
             continue

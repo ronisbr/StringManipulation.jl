@@ -13,61 +13,54 @@ Parse the ANSI escape sequences in `str` and return a vector of pairs where each
 contains a substring and its corresponding `Decoration`.
 """
 function parse_ansi_string(str::AbstractString)
-    # Buffers to store the tokens and the ANSI escape sequences. Notice that we must use
-    # `sizeof`, which is the number of bytes, instead of `length`, which is the number of
-    # characters. The latter requires a full scan of the string and underestimates the
-    # required size if the string is not ASCII. The buffer with the escape sequences only
-    # holds a run of them, which is much shorter than the string itself.
-    buf_text = IOBuffer(; sizehint = max(sizeof(str), 1))
-    buf_ansi = IOBuffer(; sizehint = 64)
-
     # Output vector with the string parts and their decoration.
     voutput = Pair{String, Decoration}[]
 
     # Store the current state of the string parsing.
     state = :text
 
-    # Indicate if we are currently capturing an ANSI escape sequence.
-    capturing_ansi = false
-
-    # Store the current decoration of the string.
+    # Store the current decoration of the string, considering every complete escape
+    # sequence found so far.
     decoration = Decoration()
 
-    @inbounds for i in eachindex(str)
-        c = str[i]
+    # Index of the first character of the token we are reading, or 0 if it has no
+    # character yet, and index of the escape character of the sequence we are reading.
+    token_start    = 0
+    sequence_start = 0
+
+    index = firstindex(str)
+
+    while index ≤ ncodeunits(str)
+        i = index
+        c, index = iterate(str, i)
 
         state = _next_string_state(c, state)
 
         if state == :text
-            capturing_ansi = false
-            write(buf_text, c)
+            (token_start == 0) && (token_start = i)
             continue
         end
 
         # We are starting a run of escape sequences. Hence, we must close the current
-        # token, which is decorated by the previous run. Notice that we test the buffers
-        # instead of the index because nothing must be pushed if the string begins with an
-        # escape sequence.
-        if !capturing_ansi && ((position(buf_text) > 0) || (position(buf_ansi) > 0))
-            token = String(take!(buf_text))
-
-            if position(buf_ansi) > 0
-                decoration = update_decoration(decoration, String(take!(buf_ansi)))
-            end
-
+        # token, which is decorated by the sequences before it. Notice that nothing must be
+        # pushed if the string begins with an escape sequence.
+        if token_start != 0
+            token = String(SubString(str, token_start, prevind(str, i)))
             push!(voutput, token => decoration)
+            token_start = 0
         end
 
-        write(buf_ansi, c)
-        capturing_ansi = true
+        if state == :escape_state_begin
+            sequence_start = i
+
+        elseif state == :escape_state_end
+            decoration = _apply_escape_sequence(decoration, str, sequence_start, i)
+        end
     end
 
-    token = String(take!(buf_text))
-
-    if position(buf_ansi) > 0
-        decoration = update_decoration(decoration, String(take!(buf_ansi)))
-    end
-
+    # The last token is always pushed, even if it is empty, because it carries the
+    # decoration at the end of the string.
+    token = token_start == 0 ? "" : String(SubString(str, token_start))
     push!(voutput, token => decoration)
 
     return voutput

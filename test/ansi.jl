@@ -235,3 +235,18 @@ end
     @test parse_decoration("\eM") == Decoration()
     @test parse_decoration("\eM;1m") == Decoration()
 end
+
+@testset "Abandoned Escape Sequences" begin
+    # An escape character that cannot continue a sequence begins a new one.
+    @test printable_textwidth("\e\e[1mabc") == 3
+    @test printable_textwidth("\e[1\e[31mabc") == 3
+    @test printable_textwidth("\e]8\e[31mabc") == 3
+    @test parse_decoration("\e[1\e[31m") == Decoration(; foreground = "31")
+    @test parse_ansi_string("\e\e[1mabc") == ["abc" => parse_decoration("\e[1m")]
+
+    # The abandoned sequences are kept where they are when the matches are highlighted,
+    # and they do not disturb the decoration that is restored after a match.
+    @test highlight_search("a\eb\e[1mcd", r"c") == "a\eb\e[1m\e[7mc\e[0m\e[1md"
+    @test highlight_search("ab\e]8;;bad\ncd\e[31", r"a") ==
+        "\e[7ma\e[0mb\e]8;;bad\ncd\e[31"
+end
