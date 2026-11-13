@@ -86,7 +86,7 @@ are ignored because they have no effect in the terminal.
 ## Examples
 
 ```julia
-julia> using StyledStrings
+julia> using StyledStrings: Face
 
 julia> String(Decoration(Face(; weight = :bold, foreground = :red)))
 "\\e[0;31;1m"
@@ -146,7 +146,7 @@ until a fixed color is found. The default colors of the terminal (`:default`,
 # Examples
 
 ```julia
-julia> using StyledStrings
+julia> using StyledStrings: Face, SimpleColor
 
 julia> face_color_rgb(SimpleColor(:red))
 (r = 0xa5, g = 0x1c, b = 0x2c)
@@ -157,7 +157,7 @@ julia> face_color_rgb(SimpleColor(0x005f87))
 julia> face_color_rgb(SimpleColor(:default))
 
 julia> face_color_rgb(Face(; foreground = :error).foreground)
-(r = 0xa5, g = 0x1c, b = 0x2c)
+(r = 0xed, g = 0x33, b = 0x3b)
 ```
 """
 face_color_rgb(color::Union{Nothing, SimpleColor}) = _face_color_rgb(color, 0)

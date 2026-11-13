@@ -159,7 +159,8 @@ end
     ) -> String
 
 Replace the default background in `str` by the one in `new_background`. The latter must be
-represented using a valid ANSI escape sequence that sets the background.
+the SGR parameters that set the background, like `"44"` or `"48;5;201"`, without the
+control sequence introducer (`\\e[`) and the final `m`.
 
 Internally, this function replaces the ANSI sequences that reset the decoration (`\\e[0m`)
 and set the default background (`\\e[49m`) with the new background while keeping all the

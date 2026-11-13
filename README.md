@@ -226,12 +226,12 @@ used by the functions of this package, like `highlight_search`, which expect the
 decorations as escape sequences:
 
 ```julia
-julia> using StyledStrings
+julia> using StyledStrings: Face
 
 julia> face = Face(; weight = :bold, foreground = :bright_white, background = :blue);
 
 julia> String(Decoration(face))
-"\e[0m\e[97m\e[44m\e[1m"
+"\e[0;97;44;1m"
 
 julia> Decoration(face).background
 "44"
