@@ -90,10 +90,19 @@ julia> get_decorations(
 ```
 """
 function get_decorations(str::AbstractString)
+    str = _native_string(str)
     buf = IOBuffer(; sizehint = sizeof(str))
 
-    for m in eachmatch(_REGEX_ANSI_SEQUENCES, str)
-        write(buf, m.match)
+    index = firstindex(str)
+
+    # Loop over each ANSI escape sequence. Notice that we search for the range of each
+    # sequence instead of iterating the matches, which allocates an object per match.
+    while true
+        sequence = findnext(_REGEX_ANSI_SEQUENCES, str, index)
+        isnothing(sequence) && break
+
+        write(buf, SubString(str, first(sequence), last(sequence)))
+        index = nextind(str, last(sequence))
     end
 
     return String(take!(buf))
@@ -106,28 +115,27 @@ Get and remove the decorations in `str`. The first returned string contains the 
 whereas the second contains the plain text.
 """
 function get_and_remove_decorations(str::AbstractString)
+    str             = _native_string(str)
     buf_decorations = IOBuffer(; sizehint = sizeof(str))
     buf_plain_str   = IOBuffer(; sizehint = sizeof(str))
 
-    str_i = 1
+    index = firstindex(str)
 
-    # Loop over each match of an ANSI escape sequence.
-    for m in eachmatch(_REGEX_ANSI_SEQUENCES, str)
-        # Write everything from the previous match up to the last character before the
-        # current match.
-        if m.offset - 1 > 0
-            str_f = prevind(str, m.offset)
-            write(buf_plain_str, SubString(str, str_i, str_f))
-        end
+    # Loop over each ANSI escape sequence.
+    while true
+        sequence = findnext(_REGEX_ANSI_SEQUENCES, str, index)
+        isnothing(sequence) && break
 
-        write(buf_decorations, m.match)
+        # Write everything from the previous sequence up to the last character before the
+        # current one.
+        write(buf_plain_str, SubString(str, index, prevind(str, first(sequence))))
+        write(buf_decorations, SubString(str, first(sequence), last(sequence)))
 
-        # `str_i` now has the index just after the current match.
-        str_i = m.offset + ncodeunits(m.match)
+        index = nextind(str, last(sequence))
     end
 
     # Write the rest of the string.
-    write(buf_plain_str, SubString(str, str_i, lastindex(str)))
+    write(buf_plain_str, SubString(str, index))
 
     return String(take!(buf_decorations)), String(take!(buf_plain_str))
 end
@@ -167,13 +175,10 @@ and set the default background (`\\e[49m`) with the new background while keeping
 other supported decorations.
 """
 function replace_default_background(str::AbstractString, new_background::AbstractString)
+    str = _native_string(str)
+
     # Buffer to store the new string.
     buf_new_str = IOBuffer(; sizehint = sizeof(str))
-
-    str_i = 1
-
-    # Number of code units in the string.
-    str_code_units = ncodeunits(str)
 
     # The first thing we need to do is to set the new background.
     write(buf_new_str, _CSI, new_background, "m")
@@ -187,19 +192,25 @@ function replace_default_background(str::AbstractString, new_background::Abstrac
     # escape sequence.
     current_decoration = Decoration()
 
-    # Loop over each match of an ANSI escape sequence.
-    for m in eachmatch(_REGEX_ANSI_SEQUENCES, str)
-        # Write everything from the previous match up to the last character
-        # before the current match.
-        if m.offset - 1 > 0
-            str_f = prevind(str, m.offset)
-            write(buf_new_str, SubString(str, str_i, str_f))
-        end
+    index      = firstindex(str)
+    last_index = ncodeunits(str)
 
-        # `str_i` now has the index just after the current match.
-        str_i = m.offset + ncodeunits(m.match)
+    # Loop over each ANSI escape sequence. Notice that we search for the range of each
+    # sequence instead of iterating the matches, which allocates an object per match.
+    while true
+        sequence = findnext(_REGEX_ANSI_SEQUENCES, str, index)
+        isnothing(sequence) && break
 
-        d = parse_decoration(m.match)
+        # Write everything from the previous sequence up to the last character before the
+        # current one.
+        write(buf_new_str, SubString(str, index, prevind(str, first(sequence))))
+
+        # `index` now is just after the current sequence.
+        index = nextind(str, last(sequence))
+
+        d = _apply_escape_sequence(
+            _DEFAULT_DECORATION, str, first(sequence), last(sequence)
+        )
         current_decoration = update_decoration(current_decoration, d)
 
         # We should only modify the decoration in case of a reset or if the user wants the
@@ -208,7 +219,7 @@ function replace_default_background(str::AbstractString, new_background::Abstrac
             # If we are at the end of the string, we should not write the reset sequence and
             # treat it after the loop, where we will restore background to the default one.
             # Otherwise, we will have duplicated escape sequences.
-            if str_i <= str_code_units
+            if index <= last_index
                 write(buf_new_str, _CSI, "0m", _CSI, new_background, "m")
                 background_set_at = position(buf_new_str)
 
@@ -226,39 +237,25 @@ function replace_default_background(str::AbstractString, new_background::Abstrac
             # If we are at the end of the string, we should not write the background
             # sequence and treat it after the loop, where we will restore background to the
             # default one. Otherwise, we will have duplicated escape sequences.
-            if str_i <= str_code_units
+            if index <= last_index
                 # If nothing was written since the background was last set, writing it
                 # again would only add a redundant escape sequence.
                 background = if position(buf_new_str) == background_set_at
                     ""
                 else
-                    new_background
+                    String(new_background)
                 end
 
-                new_decoration = Decoration(;
-                    foreground            = d.foreground,
-                    background            = background,
-                    bold                  = d.bold,
-                    faint                 = d.faint,
-                    italic                = d.italic,
-                    reversed              = d.reversed,
-                    underline             = d.underline,
-                    strikethrough         = d.strikethrough,
-                    reset                 = d.reset,
-                    hyperlink_url         = d.hyperlink_url,
-                    hyperlink_url_changed = d.hyperlink_url_changed,
-                )
-
-                _write_decoration(buf_new_str, new_decoration)
+                _write_decoration(buf_new_str, Decoration(d; background))
             end
 
         else
-            write(buf_new_str, m.match)
+            write(buf_new_str, SubString(str, first(sequence), last(sequence)))
         end
     end
 
     # Write the rest of the string.
-    write(buf_new_str, SubString(str, str_i, lastindex(str)))
+    write(buf_new_str, SubString(str, index))
 
     # If the last decoration is a reset, we should also reset everything here.
     if current_decoration.reset
@@ -306,6 +303,11 @@ function _apply_escape_sequence(
         )
 
     elseif introducer == UInt8(']')
+        # The shortest OSC 8 hyperlink is the one that closes a link, `\e]8;;\a`. Anything
+        # shorter is not a hyperlink, like the two characters `\e]` alone, which the regex
+        # with the ANSI escape sequences matches.
+        (last_index - first_index ≥ 5) || return decoration
+
         # The URL of an OSC 8 hyperlink is after `\e]8;;` and before the terminator, which
         # is either BEL (`\a`) or ST (`\e\\`).
         terminator = last_index - (codeunit(str, last_index) == 0x07 ? 0 : 1)

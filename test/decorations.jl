@@ -300,6 +300,14 @@ end
     # The background must not be written twice in a row when nothing is written in between.
     @test replace_default_background("\e[49mX", "44") == "\e[44mX\e[49m"
 
+    # An operating system command that is not a hyperlink must not disturb the others.
+    @test replace_default_background("a\e]0;title\ab\e[49mc", "44") ==
+        "\e[44ma\e]0;title\ab\e[44mc\e[49m"
+    @test get_decorations("a\e]0;title\ab\e[49mc") == "\e]\e[49m"
+    @test get_and_remove_decorations("a\e]0;title\ab\e[49mc") ==
+        ("\e]\e[49m", "a0;title\abc")
+    @test get_and_remove_decorations("é\e[1mé\e]8;;é\e\\é") == ("\e[1m\e]8;;é\e\\", "ééé")
+
     # The attributes that follow a reset in the same sequence must be preserved.
     @test replace_default_background("\e[0;31mabc", "43") ==
         "\e[43m\e[0m\e[43m\e[31mabc\e[49m"
