@@ -1,6 +1,5 @@
 using Test
 using StringManipulation
-using Markdown
 
 @testset "Alignment" verbose = true begin
     include("./alignment.jl")

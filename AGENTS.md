@@ -7,13 +7,13 @@
 - Treat feature files in `src/` as module includes, not independent subpackages. Every type and structure is defined in `src/types.jl`; the feature files only define functions and constants.
 - Keep tests in the files unconditionally included by `test/runtests.jl`: alignment, ansi, crop, decorations, faces, highlighting, search, split, and width. Do not expect dedicated test files for state or precompilation.
 - Review `src/precompilation.jl` and its explicit `PrecompileTools.@compile_workload` when public API changes should be precompiled.
-- Remember that PrecompileTools and StyledStrings are the only runtime dependencies; the test target supplies Test and Markdown. StyledStrings is a standard library on Julia 1.11 and later and a registered package on Julia 1.10, with the same UUID, so it is declared as a regular dependency.
+- Remember that PrecompileTools and StyledStrings are the only runtime dependencies; the test target supplies Test. StyledStrings is a standard library on Julia 1.11 and later and a registered package on Julia 1.10, with the same UUID, so it is declared as a regular dependency.
 
 ## Commands
 
 - Instantiate dependencies with `julia --project=. -e 'using Pkg; Pkg.instantiate()'`.
 - Run the full suite with `julia --project=. -e 'using Pkg; Pkg.test()'`.
-- Run one test file with `julia --project=. -e 'using StringManipulation, Test, Markdown; include("test/alignment.jl")'`; replace `alignment.jl` with another included test file. There is no test-name selector.
+- Run one test file with `julia --project=. -e 'using StringManipulation, Test; include("test/alignment.jl")'`; replace `alignment.jl` with another included test file. There is no test-name selector.
 - Allow a generous timeout on the first instantiate or test run because precompilation can take time.
 - Approximate CI order, when needed, with `julia --project=. -e 'using Pkg; Pkg.build(); Pkg.test()'`. There is no `deps/build.jl`, so build is effectively a no-op and `Pkg.test()` covers the meaningful local behavior.
 - Format with `julia -e 'using JuliaFormatter; format(".")'`. Install JuliaFormatter in the active non-project environment and do not pass `--project=.` because it is not a package dependency.
@@ -31,7 +31,7 @@
 
 - Preserve behavior for ANSI escapes and decorations, Unicode and emoji, printable width, cropping, splitting, alignment, and highlighting.
 - Preserve or add focused coverage when changing logic in those areas.
-- Load Test, StringManipulation, and Markdown when reproducing the `test/runtests.jl` environment.
+- Load Test and StringManipulation when reproducing the `test/runtests.jl` environment.
 
 ## Not Configured
 
