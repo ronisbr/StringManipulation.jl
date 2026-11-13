@@ -217,6 +217,7 @@ function _highlight_search!(
     min_column::Int,
     start_column::Int,
 )
+    str         = _native_string(str)
     num_matches = length(search_matches)
 
     # The matches are sorted by their initial column. Hence, we can use a binary search to

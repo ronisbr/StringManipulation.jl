@@ -142,14 +142,14 @@ function parse_decoration(code::AbstractString)
 end
 
 """
-    remove_decorations(str::AbstractString)
+    remove_decorations(str::AbstractString) -> String
 
 Remove all the decorations added by ANSI escape sequences from the string `str`.
 """
 function remove_decorations(str::AbstractString)
     # After some testing, it turns out that using the ANSI regex is way faster
     # than using the string state.
-    return replace(str, _REGEX_ANSI_SEQUENCES => "")
+    return replace(_native_string(str), _REGEX_ANSI_SEQUENCES => "")
 end
 
 """

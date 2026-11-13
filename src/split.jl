@@ -29,6 +29,8 @@ equal to `str`.
     point, like its combining marks, are kept in the first string.
 """
 function split_string(str::AbstractString, size::Int)
+    str = _native_string(str)
+
     # Buffers with the string before and after the split point. Notice that we hint them
     # with a number of bytes, so we must use `sizeof` and not `length`, which counts the
     # characters and requires a full scan of the string. We also clamp the hints to the size

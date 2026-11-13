@@ -33,6 +33,10 @@ end
     include("./split.jl")
 end
 
+@testset "String Types" verbose = true begin
+    include("./strings.jl")
+end
+
 @testset "Width" verbose = true begin
     include("./width.jl")
 end

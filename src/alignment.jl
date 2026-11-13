@@ -72,7 +72,9 @@ function align_string(
 
     lpad, rpad = padding
 
-    return " "^lpad * str * " "^rpad
+    # Notice that `str` is converted first because the concatenation with some string
+    # types, like `AnnotatedString`, does not return a `String`.
+    return " "^lpad * String(str) * " "^rpad
 end
 
 """

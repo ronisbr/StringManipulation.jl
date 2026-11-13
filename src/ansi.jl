@@ -13,6 +13,8 @@ Parse the ANSI escape sequences in `str` and return a vector of pairs where each
 contains a substring and its corresponding `Decoration`.
 """
 function parse_ansi_string(str::AbstractString)
+    str = _native_string(str)
+
     # Output vector with the string parts and their decoration.
     voutput = Pair{String, Decoration}[]
 

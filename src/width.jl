@@ -21,6 +21,7 @@ function printable_textwidth(str::AbstractString)
     # escape sequence, and each of its characters occupies exactly one column.
     _is_printable_ascii(str) && return ncodeunits(str)
 
+    str   = _native_string(str)
     width = 0
     state = :text
 
@@ -83,3 +84,16 @@ function _is_attached_character(previous::AbstractChar, c::AbstractChar)
     # feed, which also have no width.
     return (textwidth(c) == 0) && !Base.Unicode.isgraphemebreak(previous, c)
 end
+
+"""
+    _native_string(str::AbstractString) -> Union{String, SubString{String}}
+
+Return `str` itself if it is a `String` or a view of one, and convert it to a `String`
+otherwise.
+
+The functions that walk the characters of a string are written for those two types, whose
+characters are `Char`s that can be written to a buffer as they are. This is not the case of
+other strings, like an `AnnotatedString`, whose characters also carry the annotations.
+"""
+_native_string(str::Union{String, SubString{String}}) = str
+_native_string(str::AbstractString) = String(str)

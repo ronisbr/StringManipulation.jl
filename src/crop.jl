@@ -236,6 +236,7 @@ julia> left_crop("\\e[1mPlease, crop this string.", 8)
 ```
 """
 function left_crop(str::AbstractString, crop_width::Int; keep_escape_seq::Bool = true)
+    str      = _native_string(str)
     buf_ansi = IOBuffer()
     buf_str  = IOBuffer(; sizehint = clamp(sizeof(str) - crop_width, 0, sizeof(str)))
     state    = :text
@@ -328,6 +329,7 @@ function right_crop(
     keep_escape_seq::Bool = true,
     printable_string_width::Int = -1,
 )
+    str      = _native_string(str)
     buf_ansi = IOBuffer()
     buf_str  = IOBuffer(; sizehint = clamp(sizeof(str) - crop_width, 0, sizeof(str)))
     state    = :text
