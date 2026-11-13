@@ -54,10 +54,6 @@ end
         lines::AbstractVector{T},
         r::Regex
     ) -> Dict{Int, Vector{Tuple{Int, Int}}} where {T <: AbstractString}
-    string_search_per_line(
-        layout::TextViewLayout,
-        r::Regex
-    ) -> Dict{Int, Vector{Tuple{Int, Int}}}
 
 Search each source line for regex `r`. Map matching line numbers to tuples containing the
 printable-column beginning and printable width of each match.
@@ -66,7 +62,6 @@ printable-column beginning and printable width of each match.
 
 - `str::AbstractString`: Newline-delimited text to search.
 - `lines::AbstractVector{T}`: String lines to search.
-- `layout::TextViewLayout`: Prepared layout to search.
 - `r::Regex`: Regular expression to match.
 
 # Returns
@@ -81,10 +76,6 @@ function string_search_per_line(
     lines::AbstractVector{T}, r::Regex
 ) where {T <: AbstractString}
     return _internal__string_search_per_line(lines, r)
-end
-
-function string_search_per_line(layout::TextViewLayout, r::Regex)
-    return _internal__string_search_per_line(layout._lines, r)
 end
 
 function _internal__string_search_per_line(it, r::Regex)

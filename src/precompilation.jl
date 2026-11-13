@@ -84,62 +84,6 @@ PrecompileTools.@compile_workload begin
 
     split_string("Test 😅 \e[38;5;231;48;5;243mTest 😅 \e[38;5;201;48;5;243mTest\e[0m", 8)
 
-    # == Text View =========================================================================
-
-    str = """
-         Lorem ipsum dolor sit amet, consectetur adipiscing elit. Pellentesque tempor
-         risus vel diam ultrices volutpat. Nullam id tortor ut dolor rutrum cursus
-         aliquam sed \e[34;1mlorem. Donec interdum, risus eu scelerisque posuere, purus magna
-         auctor purus, in faucibus nisi quam ac erat. Nulla facilisi. Aenean et augue
-         augue. Donec ut sem posuere, venenatis est quis, ultrices elit. Vivamus elit
-         sapien, ullamcorper quis dui ut, \e[0msuscipit varius nibh. Duis varius arcu id
-         ipsum egestas aliquam. Pellentesque eget sem ornare turpis fringilla fringilla
-         id ac turpis.
-        """
-
-    textview(str, (0, 6, 10, 19))
-
-    prepared_ascii = TextViewLayout(split(str, '\n'))
-    textview(prepared_ascii, (0, 6, 10, 19))
-    TextViewLayout(str; checkpoint_stride = 64, ansi_checkpoint_stride = 4)
-    prepared_unicode = TextViewLayout(
-        ["title", "α你😃e\u0301", "\e[31mred\e[0m", "plain"];
-        checkpoint_stride = 2,
-        ansi_checkpoint_stride = 1,
-    )
-    length(prepared_unicode)
-    prepared_unicode[1]
-    for line in prepared_unicode
-        isempty(line)
-    end
-    prepared_matches = string_search_per_line(prepared_unicode, r"red|plain")
-    prepared_buffer = IOBuffer()
-    textview(
-        prepared_buffer,
-        prepared_unicode,
-        (3, 2, 2, 4);
-        frozen_columns_at_beginning = 1,
-        frozen_lines_at_beginning = 1,
-        maximum_number_of_columns = 8,
-        maximum_number_of_lines = 3,
-        search_matches = prepared_matches,
-        show_ruler = true,
-        title_lines = 1,
-        visual_lines = [3],
-    )
-    textview(
-        TextViewLayout(["α你😃e\u0301", "\e[31mred\e[0m"]),
-        (1, 2, 2, 4);
-        frozen_columns_at_beginning = 1,
-        search_matches = Dict(1 => [(1, 1)]),
-        active_match_location = (1, 1),
-        visual_lines = [2],
-    )
-    textview(
-        TextViewLayout(["AB\e[0m\e]8;;url\e\\\e[31mC"]; ansi_checkpoint_stride = 1),
-        (1, 1, 1, 1),
-    )
-
     # == Text Width ========================================================================
 
     printable_textwidth("\e[1m😃\e[0m\e[4m😅\e[0m\e[7m🥳\e[0m")

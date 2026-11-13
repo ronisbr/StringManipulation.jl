@@ -31,9 +31,8 @@ const _SPACES = " "^64
 # Escape sequence that reset all decorations.
 const _RESET_DECORATIONS = _CSI * "0m"
 
-# Decoration that leaves every attribute unchanged, and the one that resets them.
+# Decoration that leaves every attribute unchanged.
 const _DEFAULT_DECORATION = Decoration()
-const _RESET_DECORATION = Decoration(; reset = true)
 
 ############################################################################################
 #                                         Includes                                         #
@@ -47,9 +46,7 @@ include("./faces.jl")
 include("./highlighting.jl")
 include("./state.jl")
 include("./split.jl")
-include("./layout.jl")
 include("./search.jl")
-include("./view.jl")
 include("./width.jl")
 
 include("./precompilation.jl")
