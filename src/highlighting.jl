@@ -199,6 +199,10 @@ function highlight_search(
     # Index of the escape character of the sequence we are currently processing.
     sequence_start = 0
 
+    # Last printable character that was processed, if there is one.
+    previous     = '\0'
+    has_previous = false
+
     # Printable column of the character we are processing. The first character of `str` is
     # at `start_column` because the string was already cropped by the caller.
     column = start_column
@@ -233,6 +237,17 @@ function highlight_search(
         end
 
         # == Printable Characters ==========================================================
+
+        # A character without width that is attached to the previous one, like a combining
+        # mark, occupies the same column. Hence, no highlight can begin or end before it.
+        if has_previous && _is_attached_character(previous, c)
+            write(h_str, c)
+            previous = c
+            continue
+        end
+
+        previous     = c
+        has_previous = true
 
         match_index, match_end_column, in_match = _apply_match_boundaries!(
             h_str,

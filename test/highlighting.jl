@@ -108,3 +108,10 @@ end
     @test printable_textwidth(highlighted) == printable_textwidth(long)
     @test count("\e[7m", highlighted) == 500
 end
+
+@testset "Highlight Searches With Combining Characters" begin
+    # A combining mark must be highlighted together with its base character.
+    @test highlight_search("e\u0301x", r"e") == "\e[7me\u0301\e[0mx"
+    @test highlight_search("ae\u0301x", r"x") == "ae\u0301\e[7mx\e[0m"
+    @test highlight_search("ae\u0301x", r"a") == "\e[7ma\e[0me\u0301x"
+end

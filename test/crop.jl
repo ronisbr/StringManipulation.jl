@@ -261,3 +261,30 @@ end
     @test fit_string_in_field("abcdefg", 6; field_margin = -2) == "abcde…"
     @test fit_string_in_field("abc", typemin(Int)) == ""
 end
+
+@testset "Combining Characters" begin
+    # A combining mark has no width and occupies the column of its base character. Hence,
+    # they must be kept or cropped together.
+    @test right_crop("e\u0301", 0) == ("e\u0301", "")
+    @test right_crop("ae\u0301bcd", 3) == ("ae\u0301", "")
+    @test right_crop("ae\u0301\u0302bcd", 3) == ("ae\u0301\u0302", "")
+    @test right_crop("ae\u0301bcd", 4) == ("a", "")
+    @test right_crop("ae\u0301\e[1mbcd", 3) == ("ae\u0301", "\e[1m")
+    @test right_crop("ae\u0301bcd", 3; keep_escape_seq = false) == ("ae\u0301", "")
+
+    @test left_crop("e\u0301abc", 1) == ("", "abc")
+    @test left_crop("e\u0301\u0302abc", 1) == ("", "abc")
+    @test left_crop("ae\u0301bc", 1) == ("", "e\u0301bc")
+    @test left_crop("\e[1me\u0301\e[4mabc", 1) == ("\e[1m", "\e[4mabc")
+
+    # The marks of a wide character that was replaced by spaces are dropped.
+    @test left_crop("你\u0301abc", 1) == ("", " abc")
+    @test right_crop("ab你\u0301", 1) == ("ab ", "")
+
+    @test fit_string_in_field("ae\u0301bcd", 3) == "ae\u0301…"
+    @test fit_string_in_field("abce\u0301defg", 5; crop_side = :left) == "…defg"
+
+    # The control characters have no width, but they are not attached to any character.
+    @test right_crop("a\nb", 1) == ("a", "")
+    @test left_crop("a\nb", 1) == ("", "\nb")
+end

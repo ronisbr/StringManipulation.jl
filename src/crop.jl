@@ -240,8 +240,25 @@ function left_crop(str::AbstractString, crop_width::Int; keep_escape_seq::Bool =
     buf_str  = IOBuffer(; sizehint = max(0, sizeof(str) - crop_width))
     state    = :text
 
+    # Last character that was cropped, and whether the characters attached to it, like its
+    # combining marks, must still be dropped.
+    previous      = '\0'
+    drop_attached = false
+
     for c in str
         if crop_width ≤ 0
+            # The characters without width that are attached to the last cropped one must
+            # be cropped with it. Otherwise, they would be attached to whatever precedes
+            # the cropped string.
+            if drop_attached
+                if _is_attached_character(previous, c)
+                    previous = c
+                    continue
+                end
+
+                drop_attached = false
+            end
+
             write(buf_str, c)
             continue
         end
@@ -255,6 +272,7 @@ function left_crop(str::AbstractString, crop_width::Int; keep_escape_seq::Bool =
         end
 
         crop_width -= textwidth(c)
+        previous    = c
 
         # If `crop_width` is negative, it means that we have a character that occupies
         # more than one column. In this case, we fill the string with spaces.
@@ -262,6 +280,8 @@ function left_crop(str::AbstractString, crop_width::Int; keep_escape_seq::Bool =
             write(buf_str, " "^(-crop_width))
             crop_width = 0
         end
+
+        drop_attached = crop_width == 0
     end
 
     return String(take!(buf_ansi)), String(take!(buf_str))
@@ -320,10 +340,25 @@ function right_crop(
 
     remaining_chars = str_width - crop_width
 
+    # Last character that was kept, and whether the characters attached to it, like its
+    # combining marks, must still be kept.
+    previous      = '\0'
+    keep_attached = false
+
     for c in str
         state = _next_string_state(c, state)
 
         if remaining_chars <= 0
+            # The characters without width that are attached to the last kept one must be
+            # kept with it.
+            if keep_attached && (state == :text) && _is_attached_character(previous, c)
+                write(buf_str, c)
+                previous = c
+                continue
+            end
+
+            keep_attached = false
+
             !keep_escape_seq && break
             state != :text && write(buf_ansi, c)
             continue
@@ -344,10 +379,14 @@ function right_crop(
         if remaining_chars < 0
             write(buf_str, " "^(-remaining_chars))
             remaining_chars = 0
+            keep_attached   = false
             continue
         end
 
         write(buf_str, c)
+
+        previous      = c
+        keep_attached = true
     end
 
     return String(take!(buf_str)), String(take!(buf_ansi))

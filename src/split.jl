@@ -22,6 +22,11 @@ equal to `str`.
     If the character at the split point needs more than one column to be printed (like some
     UTF-8 characters), it is replaced by spaces on both sides so that the printable width of
     each returned string is preserved.
+
+!!! note
+
+    The characters without width that are attached to the last character before the split
+    point, like its combining marks, are kept in the first string.
 """
 function split_string(str::AbstractString, size::Int)
     # Buffers with the string before and after the split point. Notice that we hint them
@@ -39,6 +44,11 @@ function split_string(str::AbstractString, size::Int)
     # add all those characters to the string in `buf₀`. This variable is used to handle
     # this case.
     check_ansi_after_split = true
+
+    # Last character written before the split point, and whether the characters attached to
+    # it, like its combining marks, must also be written before the split point.
+    previous      = '\0'
+    keep_attached = false
 
     for c in str
         # == String Before the Split Point =================================================
@@ -61,8 +71,12 @@ function split_string(str::AbstractString, size::Int)
                     write(buf₀, " "^available_width)
                     write(buf₁, " "^(cw - available_width))
                     size = 0
+                    keep_attached = false
                     continue
                 end
+
+                previous      = c
+                keep_attached = true
             end
 
             write(buf₀, c)
@@ -77,6 +91,14 @@ function split_string(str::AbstractString, size::Int)
             # All non-printable character just after splitting must go to `buf₀`.
             if state != :text
                 write(buf₀, c)
+                continue
+            end
+
+            # The characters without width that are attached to the last one before the
+            # split point must stay with it.
+            if keep_attached && _is_attached_character(previous, c)
+                write(buf₀, c)
+                previous = c
                 continue
             end
 

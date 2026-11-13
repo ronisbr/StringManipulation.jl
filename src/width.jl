@@ -68,3 +68,18 @@ rejected without being decoded.
 function _is_printable_ascii(str::AbstractString)
     return all(b -> 0x20 ≤ b ≤ 0x7E, codeunits(str))
 end
+
+"""
+    _is_attached_character(previous::AbstractChar, c::AbstractChar) -> Bool
+
+Return `true` if `c` is a character without width that belongs to the same grapheme as
+`previous`, the character before it, like a combining mark after its base character. Those
+two characters occupy the same column, so they must not be separated.
+"""
+function _is_attached_character(previous::AbstractChar, c::AbstractChar)
+    # NOTE: `Base.Unicode.isgraphemebreak` is not exported, but it is the function used by
+    # `graphemes` and it is available in all the Julia versions that we support. Notice
+    # that it reports a break around the control characters, like the escape and the line
+    # feed, which also have no width.
+    return (textwidth(c) == 0) && !Base.Unicode.isgraphemebreak(previous, c)
+end
