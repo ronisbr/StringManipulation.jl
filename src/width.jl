@@ -84,6 +84,17 @@ function _is_printable_ascii(str::AbstractString)
 end
 
 """
+    _has_escape_character(str::AbstractString) -> Bool
+
+Return `true` if `str` has an escape character (`\\e`), without which it cannot have an
+ANSI escape sequence.
+
+Notice that we check the code units instead of the characters because the code unit of the
+escape character is never part of a multi-byte UTF-8 sequence.
+"""
+_has_escape_character(str::AbstractString) = 0x1b ∈ codeunits(str)
+
+"""
     _is_attached_character(previous::AbstractChar, c::AbstractChar) -> Bool
 
 Return `true` if `c` is a character without width that belongs to the same grapheme as

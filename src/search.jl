@@ -15,8 +15,10 @@ printable width of the match. Both values consider only the printable characters
 the ANSI escape sequences are discarded.
 """
 function string_search(str::AbstractString, r::Regex)
-    # Remove the decorations so that we can search by regex.
-    undecorated_str = remove_decorations(str)
+    # Remove the decorations so that we can search by regex. Notice that a string without
+    # the escape character has no decoration, in which case we must not copy it.
+    str             = _native_string(str)
+    undecorated_str = _has_escape_character(str) ? remove_decorations(str) : str
 
     # Vector with the match tuples.
     search_result = Tuple{Int, Int}[]
