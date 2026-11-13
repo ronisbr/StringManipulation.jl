@@ -138,31 +138,7 @@ end
 Parse the decoration in `code` and return the resulting `Decoration` object.
 """
 function parse_decoration(code::AbstractString)
-    state = :text
-    buf = IOBuffer(; sizehint = sizeof(code))
-    decoration = Decoration()
-
-    for c in code
-        state = _next_string_state(c, state)
-
-        if state == :escape_state_begin
-            truncate(buf, 0)
-            write(buf, c)
-
-        elseif state == :escape_state_end
-            write(buf, c)
-            str = String(take!(buf))
-            decoration = update_decoration(decoration, str)
-
-        elseif state == :text
-            truncate(buf, 0)
-
-        else
-            write(buf, c)
-        end
-    end
-
-    return decoration
+    return update_decoration(_DEFAULT_DECORATION, code)
 end
 
 """
@@ -289,6 +265,46 @@ function replace_default_background(str::AbstractString, new_background::Abstrac
 end
 
 """
+    _apply_escape_sequence(
+        decoration::Decoration,
+        str::AbstractString,
+        first_index::Int,
+        last_index::Int
+    ) -> Decoration
+
+Return `decoration` updated by the complete escape sequence of `str` that begins with the
+escape character at the byte index `first_index` and ends at the byte index `last_index`.
+
+Only the SGR sequences and the OSC 8 hyperlinks change the decoration. Any other sequence,
+like a cursor movement (`\\e[1A`) or an erase (`\\e[0K`), leaves it unchanged.
+"""
+function _apply_escape_sequence(
+    decoration::Decoration, str::AbstractString, first_index::Int, last_index::Int
+)
+    introducer = codeunit(str, first_index + 1)
+
+    if introducer == UInt8('[')
+        # Only the CSI sequences terminated by `m` are SGR. Notice that the parameters are
+        # parsed in place, without copying them to a new string.
+        (codeunit(str, last_index) == UInt8('m')) || return decoration
+
+        return _parse_ansi_decoration_code(
+            decoration, SubString(str, first_index + 2, last_index - 1)
+        )
+
+    elseif introducer == UInt8(']')
+        # The URL of an OSC 8 hyperlink is after `\e]8;;` and before the terminator, which is
+        # either BEL (`\a`) or ST (`\e\\`).
+        terminator = last_index - (codeunit(str, last_index) == 0x07 ? 0 : 1)
+        url = SubString(str, first_index + 5, prevind(str, terminator))
+
+        return _apply_hyperlink(decoration, String(url))
+    end
+
+    return decoration
+end
+
+"""
     _apply_hyperlink(decoration::Decoration, hyperlink_url::String) -> Decoration
 
 Return `decoration` with its hyperlink replaced by `hyperlink_url`, marking the hyperlink
@@ -311,65 +327,31 @@ function _apply_hyperlink(decoration::Decoration, hyperlink_url::String)
 end
 
 """
-    update_decoration(decoration::Decoration, code::String) -> Decoration
+    update_decoration(decoration::Decoration, code::AbstractString) -> Decoration
     update_decoration(decoration::Decoration, new::Decoration) -> Decoration
 
 Update the current `decoration` given the decorations in the string `code` or in `new`.
-"""
-function update_decoration(decoration::Decoration, code::String)
-    state = :text
-    buf = IOBuffer(; sizehint = sizeof(code))
-    hyperlink = false
 
-    for c in code
-        previous_state = state
-        state = _next_string_state(c, state)
+Each complete escape sequence in `code` is applied in order, whereas the text and the
+sequences that were never terminated are ignored.
+"""
+function update_decoration(decoration::Decoration, code::AbstractString)
+    state = :text
+
+    # Index of the escape character that begins the sequence we are reading.
+    sequence_start = 0
+
+    # We can walk the code units instead of the characters because every character that
+    # matters to the state machine is ASCII, and a code unit of a multi-byte character is
+    # never mistaken for one of them. This is much faster than decoding the characters.
+    for i in 1:ncodeunits(code)
+        state = _next_string_state(Char(codeunit(code, i)), state)
 
         if state == :escape_state_begin
-            truncate(buf, 0)
-
-        elseif state == :escape_hyperlink_3
-            # If we reached this state, the next one is the URL. Hence, we clean the buffer
-            # and inform that we are processing a hyperlink.
-            truncate(buf, 0)
-            hyperlink = true
-
-        elseif state == :escape_hyperlink_url
-            write(buf, c)
-
-        elseif state == :escape_hyperlink_end
-            # The hyperlink was terminated by ST (`\x1b\\`). The buffer contains only the
-            # new URL.
-            decoration = _apply_hyperlink(decoration, String(take!(buf)))
+            sequence_start = i
 
         elseif state == :escape_state_end
-            if hyperlink
-                hyperlink = false
-
-                # A hyperlink terminated by BEL (`\a`) reaches this state directly from
-                # the URL state, so the URL is still in the buffer and must be applied
-                # here. If it was terminated by ST, it was already applied above.
-                if previous_state ∈ (:escape_hyperlink_3, :escape_hyperlink_url)
-                    decoration = _apply_hyperlink(decoration, String(take!(buf)))
-                end
-
-                continue
-            end
-
-            # Only SGR sequences, *i.e.* those terminated by `m`, change the decoration.
-            # Every other CSI sequence must be discarded. Otherwise, we would parse the
-            # parameters of, for example, a cursor movement (`\e[1A`) or an erase
-            # (`\e[0K`) as if they were decoration codes.
-            sgr_code = String(take!(buf))
-            (c != 'm') && continue
-
-            decoration = _parse_ansi_decoration_code(decoration, sgr_code)
-
-        elseif state == :text
-            truncate(buf, 0)
-
-        elseif state != :escape_state_opening
-            write(buf, c)
+            decoration = _apply_escape_sequence(decoration, code, sequence_start, i)
         end
     end
 

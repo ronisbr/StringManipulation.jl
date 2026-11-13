@@ -301,6 +301,25 @@ end
     @test replace_default_background("\e[49mX", "44") == "\e[44mX\e[49m"
 end
 
+@testset "Unterminated Escape Sequences" begin
+    # A sequence that was never terminated must not disturb the ones after it.
+    code = "\e]8;;url\n\e[31m"
+    @test update_decoration(Decoration(), code).foreground == "31"
+    @test update_decoration(Decoration(), code).hyperlink_url == ""
+    @test !update_decoration(Decoration(), code).hyperlink_url_changed
+    @test parse_decoration(code) == update_decoration(Decoration(), code)
+
+    # The string and its views are parsed alike.
+    code = "x\e[1;38;5;201m\e]8;;https://jul.ia/é\e\\y\e[4m"
+    decoration = update_decoration(Decoration(), code)
+    @test decoration.foreground == "38;5;201"
+    @test decoration.bold == StringManipulation.active
+    @test decoration.underline == StringManipulation.active
+    @test decoration.hyperlink_url == "https://jul.ia/é"
+    @test update_decoration(Decoration(), SubString(code, 2)) == decoration
+    @test parse_decoration(SubString(code, 2)) == decoration
+end
+
 @testset "Update Decorations" begin
 
     # == Update Decorations Given a String =================================================
