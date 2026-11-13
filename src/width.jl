@@ -25,9 +25,22 @@ function printable_textwidth(str::AbstractString)
     width = 0
     state = :text
 
+    index      = firstindex(str)
+    last_index = ncodeunits(str)
+
     # We must not materialize the undecorated string only to measure it. Hence, we walk the
     # string once and accumulate the width of the characters outside an escape sequence.
-    for c in str
+    while index ≤ last_index
+        # Fast path: a printable ASCII character in the text has one column and one byte.
+        # Hence, we do not need to decode it nor to compute the next state, which is the
+        # same. Notice that those characters are the vast majority in most strings.
+        if (state == :text) && (0x20 ≤ codeunit(str, index) ≤ 0x7E)
+            width += 1
+            index += 1
+            continue
+        end
+
+        c, index = iterate(str, index)
         state = _next_string_state(c, state)
         (state == :text) && (width += textwidth(c))
     end
