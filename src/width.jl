@@ -110,6 +110,17 @@ function _is_attached_character(previous::AbstractChar, c::AbstractChar)
 end
 
 """
+    _printable_width(str::AbstractString, printable_string_width::Int) -> Int
+
+Return the printable width of `str`, which is `printable_string_width` if it is not
+negative. This is how the functions with the keyword `printable_string_width` let the caller
+provide a width that was already computed.
+"""
+function _printable_width(str::AbstractString, printable_string_width::Int)
+    return printable_string_width < 0 ? printable_textwidth(str) : printable_string_width
+end
+
+"""
     _native_string(str::AbstractString) -> Union{String, SubString{String}}
 
 Return `str` itself if it is a `String` or a view of one, and convert it to a `String`

@@ -49,11 +49,7 @@ function crop_width_to_fit_string_in_field(
     continuation_char::Char = '…',
     printable_string_width::Int = -1,
 )
-    str_width = if printable_string_width < 0
-        printable_textwidth(str)
-    else
-        printable_string_width
-    end
+    str_width = _printable_width(str, printable_string_width)
 
     Δ = str_width - field_width
 
@@ -143,11 +139,7 @@ function fit_string_in_field(
         )
     end
 
-    str_width = if printable_string_width < 0
-        printable_textwidth(str)
-    else
-        printable_string_width
-    end
+    str_width = _printable_width(str, printable_string_width)
 
     # A field cannot have a negative width, and the margin cannot enlarge the field.
     field_width  = max(field_width, 0)
@@ -184,29 +176,21 @@ function fit_string_in_field(
         printable_string_width = str_width,
     )
 
+    # The continuation character and its space are written at the cropped side.
     cont_str = add_continuation_char ? string(continuation_char) : ""
     spc_str  = add_space_in_continuation_char ? " " : ""
-
-    # == Crop From the Right ===============================================================
 
     if crop_side == :right
         cropped_str, ansi = right_crop(
             str, crop; keep_escape_seq, printable_string_width = str_width
         )
 
-        add_space_in_continuation_char && return "$cropped_str $cont_str$ansi"
-
-        return "$cropped_str$cont_str$ansi"
-
-        # == Crop From the Left ========================================================
-
-    else
-        ansi, cropped_str = left_crop(str, crop; keep_escape_seq)
-
-        add_space_in_continuation_char && return "$ansi$cont_str $cropped_str"
-
-        return "$ansi$cont_str$cropped_str"
+        return string(cropped_str, spc_str, cont_str, ansi)
     end
+
+    ansi, cropped_str = left_crop(str, crop; keep_escape_seq)
+
+    return string(ansi, cont_str, spc_str, cropped_str)
 end
 
 """
@@ -331,11 +315,7 @@ function right_crop(
     buf_ansi = IOBuffer()
     state    = :text
 
-    str_width = if printable_string_width < 0
-        printable_textwidth(str)
-    else
-        printable_string_width
-    end
+    str_width = _printable_width(str, printable_string_width)
 
     # A negative crop width does not crop anything.
     remaining_chars = str_width - max(crop_width, 0)

@@ -14,59 +14,17 @@ Mark the inactive properties of `decoration` as unchanged. This operation can av
 unnecessary escape sequences after decorations are reset.
 """
 function drop_inactive_properties(decoration::Decoration)
-    # Unpack fields.
-    foreground    = decoration.foreground
-    background    = decoration.background
-    bold          = decoration.bold
-    faint         = decoration.faint
-    italic        = decoration.italic
-    underline     = decoration.underline
-    strikethrough = decoration.strikethrough
-    reversed      = decoration.reversed
-
     # If a field is inactive or if it is a reset to a default value, drop it by returning to
     # default.
-    if foreground == "39"
-        foreground = ""
-    end
-
-    if background == "49"
-        background = ""
-    end
-
-    if bold == inactive
-        bold = unchanged
-    end
-
-    if faint == inactive
-        faint = unchanged
-    end
-
-    if italic == inactive
-        italic = unchanged
-    end
-
-    if underline == inactive
-        underline = unchanged
-    end
-
-    if strikethrough == inactive
-        strikethrough = unchanged
-    end
-
-    if reversed == inactive
-        reversed = unchanged
-    end
-
     return Decoration(
-        foreground,
-        background,
-        bold,
-        faint,
-        italic,
-        reversed,
-        underline,
-        strikethrough,
+        decoration.foreground == "39" ? "" : decoration.foreground,
+        decoration.background == "49" ? "" : decoration.background,
+        _drop_inactive_state(decoration.bold),
+        _drop_inactive_state(decoration.faint),
+        _drop_inactive_state(decoration.italic),
+        _drop_inactive_state(decoration.reversed),
+        _drop_inactive_state(decoration.underline),
+        _drop_inactive_state(decoration.strikethrough),
         false,
         decoration.hyperlink_url,
         decoration.hyperlink_url_changed,
@@ -326,20 +284,15 @@ Return `decoration` with its hyperlink replaced by `hyperlink_url`, marking the 
 as changed. All the other properties are kept.
 """
 function _apply_hyperlink(decoration::Decoration, hyperlink_url::String)
-    return Decoration(
-        decoration.foreground,
-        decoration.background,
-        decoration.bold,
-        decoration.faint,
-        decoration.italic,
-        decoration.reversed,
-        decoration.underline,
-        decoration.strikethrough,
-        decoration.reset,
-        hyperlink_url,
-        true,
-    )
+    return Decoration(decoration; hyperlink_url, hyperlink_url_changed = true)
 end
+
+"""
+    _drop_inactive_state(state::DecorationState) -> DecorationState
+
+Return `unchanged` if `state` is `inactive`, and `state` itself otherwise.
+"""
+_drop_inactive_state(state::DecorationState) = state == inactive ? unchanged : state
 
 """
     update_decoration(decoration::Decoration, code::AbstractString) -> Decoration

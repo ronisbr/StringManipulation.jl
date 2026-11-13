@@ -242,11 +242,7 @@ function padding_for_string_alignment(
     fill::Bool = false,
     printable_string_width::Int = -1,
 )
-    str_width = if printable_string_width < 0
-        printable_textwidth(str)
-    else
-        printable_string_width
-    end
+    str_width = _printable_width(str, printable_string_width)
 
     (field_width ≤ str_width) && return nothing
 
