@@ -226,4 +226,38 @@ end
             @test printable_textwidth(result) ≤ max(field_width, 0)
         end
     end
+
+    # The same must hold with a margin and without the continuation character, and a
+    # string that fits in the field must not be modified.
+    str = "Test 😅 string"
+
+    for field_width in -3:20, field_margin in -2:16, crop_side in (:right, :left)
+        for kwargs in (
+            (;),
+            (; add_space_in_continuation_char = true),
+            (; add_continuation_char = false),
+            (; add_continuation_char = false, add_space_in_continuation_char = true),
+        )
+            result = fit_string_in_field(
+                str, field_width; crop_side, field_margin, kwargs...
+            )
+
+            if printable_textwidth(str) ≤ field_width
+                @test result == str
+            else
+                available_width = max(field_width, 0) - max(field_margin, 0)
+                @test printable_textwidth(result) ≤ max(available_width, 0)
+            end
+        end
+    end
+
+    @test fit_string_in_field("abcdefgh", 4; add_continuation_char = false) == "abcd"
+    @test fit_string_in_field(
+        "abcdefgh", 4; add_continuation_char = false, add_space_in_continuation_char = true
+    ) == "abcd"
+    @test fit_string_in_field("abc", 1; field_margin = 3) == ""
+    @test fit_string_in_field("abcdef", 6; field_margin = 1) == "abcdef"
+    @test fit_string_in_field("abcdefg", 6; field_margin = 1) == "abcd…"
+    @test fit_string_in_field("abcdefg", 6; field_margin = -2) == "abcde…"
+    @test fit_string_in_field("abc", typemin(Int)) == ""
 end

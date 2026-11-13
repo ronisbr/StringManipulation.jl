@@ -90,14 +90,15 @@ Crop the string `str` to fit within a field of width `field_width`.
     (**Default** = `true`)
 - `add_space_in_continuation_char::Bool`: If `true`, a space is added before the
     continuation character if `crop_side` is `:right`, or after the continuation character
-    if `crop_side` is `:left`.
+    if `crop_side` is `:left`. It has no effect if the continuation character is not added.
     (**Default** = `false`)
 - `continuation_char::Char`: The continuation character to add if the string is cropped.
     (**Default** = `…`)
 - `crop_side::Symbol`: Select from which side the characters must be removed to fit the
     string into the field. It can be `:right` or `:left`.
     (**Default** = `:right`)
-- `field_margin::Int`: Consider an additional margin in the field if it must be cropped.
+- `field_margin::Int`: Number of columns left blank at the cropped side of the field if the
+    string must be cropped. A string that fits in the field is returned unchanged.
     (**Default** = 0)
 - `keep_escape_seq::Bool`: If `true`, the ANSI escape sequences found in the cropped part
     will be kept.
@@ -148,30 +149,40 @@ function fit_string_in_field(
         printable_string_width
     end
 
-    # If the continuation character does not fit in the field, we must crop the string
-    # without it. Otherwise, the returned string would be wider than the field. Notice that
-    # this also covers the case of a field with no width, in which nothing but the ANSI
-    # escape sequences can be written.
+    # A field cannot have a negative width, and the margin cannot enlarge the field.
+    field_width  = max(field_width, 0)
+    field_margin = max(field_margin, 0)
+
+    # If the string fits in the field, nothing must be done. Notice that the margin is
+    # considered only if the string must be cropped.
+    (str_width ≤ field_width) && return String(str)
+
+    # Width available for the cropped string.
+    available_width = field_width - field_margin
+
+    # If the continuation character does not fit in the available width, we must crop the
+    # string without it. Otherwise, the returned string would be wider than the field.
+    # Notice that this also covers the case of a field with no width, in which nothing but
+    # the ANSI escape sequences can be written.
     if add_continuation_char
         continuation_width =
             textwidth(continuation_char) + (add_space_in_continuation_char ? 1 : 0)
 
-        if field_width < continuation_width
-            add_continuation_char          = false
-            add_space_in_continuation_char = false
-        end
+        (available_width < continuation_width) && (add_continuation_char = false)
     end
+
+    # The space is written next to the continuation character. Hence, there is no space if
+    # there is no continuation character.
+    add_continuation_char || (add_space_in_continuation_char = false)
 
     crop = crop_width_to_fit_string_in_field(
         str,
-        field_width - field_margin;
+        available_width;
         add_continuation_char,
         add_space_in_continuation_char,
         continuation_char,
         printable_string_width = str_width,
     )
-
-    (crop ≤ field_margin) && return String(str)
 
     cont_str = add_continuation_char ? string(continuation_char) : ""
     spc_str  = add_space_in_continuation_char ? " " : ""
